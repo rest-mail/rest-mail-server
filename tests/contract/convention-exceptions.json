@@ -129,6 +129,11 @@
     },
     "unsubscribeMailto": {
       "*": "A send of the message a mailto: unsubscribe target asks for, often held by a send limit (202 answers a hold, not a message); sendMessage links the lifecycle of the message a send saves."
+    },
+    "appendAgentLedgerEntry": {
+      "read": "An entry is read through listAgentLedger, which lists the account's ledger; there is no per-entry read route beneath the ledger.",
+      "update": "The ledger is append-only: an entry is never changed. Undoing one appends a second entry that names it.",
+      "delete": "The ledger is append-only: entries are never deleted, including when one is undone."
     }
   }
 }
