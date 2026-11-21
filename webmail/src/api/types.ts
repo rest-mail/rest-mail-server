@@ -1488,7 +1488,7 @@ export interface paths {
         };
         /**
          * List the database's slowest statements
-         * @description The current database's statements from pg_stat_statements, slowest first: by total execution time (`sort=total`, the default) or by mean time per call (`sort=mean`), at most `limit` of them (default 20, at most 100). Shows normalized SQL shapes with constants replaced by `$1`, `$2` and so on. Text that may contain unnormalized values or comments is replaced by a redaction marker with the query ID. Each row includes calls, total and mean execution time in milliseconds, and rows returned or changed. The figures count from the last reset (`POST /api/v1/admin/database/statements/reset`) or the database's start. Answers 503 with code `statistics_unavailable` when the database does not have pg_stat_statements loaded: Postgres needs `shared_preload_libraries = 'pg_stat_statements'` and the extension created, which the chart's bundled Postgres has.
+         * @description The current database's statements from pg_stat_statements, slowest first: by total execution time (`sort=total`, the default) or by mean time per call (`sort=mean`), at most `limit` of them (default 20, at most 100). Shows normalized SQL shapes with constants replaced by `$1`, `$2` and so on. Text that may contain unnormalized values or comments is replaced by a redaction marker with the query ID. Each row includes calls, total and mean execution time in milliseconds, and rows returned or changed. The figures count from the last reset (`POST /api/v1/admin/database/statements/reset`) or the database's start. Answers 503 with code `statistics_unavailable` when the database does not have pg_stat_statements loaded: Postgres needs `shared_preload_libraries = 'pg_stat_statements'` and the extension created, which the chart's bundled Postgres has. Requires installation-wide database:read. The audit log records the access, not the returned statements.
          */
         get: operations["listSlowStatements"];
         put?: never;
@@ -2202,7 +2202,7 @@ export interface paths {
         };
         /**
          * List outbound queue entries
-         * @description Database work follows the HTTP request context, including cancellation and deadlines.
+         * @description A domain-scoped queue reader sees only entries belonging to its authorized sending domains, not the destination domains. Mailbox scopes do not grant access to queue entries. Queue mutations require installation-wide queue:manage. Database work follows the HTTP request context, including cancellation and deadlines. Set scope=authorized for scoped reads; omission requires installation-wide queue:read so bulk-action previews cannot undercount. Scope and filters apply before counting and pagination. Entries are ordered newest first with ID breaking ties.
          */
         get: operations["listQueue"];
         put?: never;
@@ -2282,7 +2282,7 @@ export interface paths {
         };
         /**
          * Get queue status counts
-         * @description Database work follows the HTTP request context, including cancellation and deadlines.
+         * @description A domain-scoped queue reader sees only entries belonging to its authorized sending domains, not the destination domains. Mailbox scopes do not grant access to queue entries. Queue mutations require installation-wide queue:manage. Database work follows the HTTP request context, including cancellation and deadlines. Counts include only visible entries.
          */
         get: operations["getQueueStats"];
         put?: never;
@@ -2302,7 +2302,7 @@ export interface paths {
         };
         /**
          * Get a single queue entry
-         * @description Database work follows the HTTP request context, including cancellation and deadlines.
+         * @description A domain-scoped queue reader sees only entries belonging to its authorized sending domains, not the destination domains. Mailbox scopes do not grant access to queue entries. Queue mutations require installation-wide queue:manage. Database work follows the HTTP request context, including cancellation and deadlines. Scoped readers receive 403 forbidden for both missing and out-of-scope IDs; installation-wide readers receive 404 not_found for missing IDs.
          */
         get: operations["getQueueEntry"];
         put?: never;
@@ -36717,6 +36717,8 @@ export interface operations {
                 recipient?: string;
                 limit?: number;
                 offset?: number;
+                /** @description Opt in to domain-scoped results. Omit to require installation-wide queue:read, as a bulk-action preview must. */
+                scope?: "authorized";
             };
             header?: never;
             path?: never;
