@@ -36213,6 +36213,20 @@ components:
           type: string
         folder:
           type: string
+    NulFreeJSON:
+      description: Any JSON value without NUL (U+0000) in a string or an object key, at any depth.
+      anyOf:
+        - type: string
+          pattern: '^[^\x00]*$'
+        - type: array
+          items:
+            $ref: '#/components/schemas/NulFreeJSON'
+        - type: object
+          propertyNames:
+            pattern: '^[^\x00]*$'
+          additionalProperties:
+            $ref: '#/components/schemas/NulFreeJSON'
+        - type: ['null', number, boolean]
     DeliverMessageRequest:
       type: object
       required: [address]
@@ -36238,15 +36252,9 @@ components:
           type: string
           pattern: '^[^\x00]*$'
         recipients_to:
-          type: array
-          items:
-            type: string
-            format: email
+          $ref: '#/components/schemas/NulFreeJSON'
         recipients_cc:
-          type: array
-          items:
-            type: string
-            format: email
+          $ref: '#/components/schemas/NulFreeJSON'
         subject:
           type: string
           pattern: '^[^\x00]*$'

@@ -81,10 +81,10 @@
   is plugin specific JSON, validated by the selected filter (#649).
 '#/components/schemas/createPipelineRequestBody/properties/filters': Each pipeline
   filter has plugin specific configuration validated by the pipeline engine (#649).
-'#/components/schemas/deliverMessageBody/properties/recipients_cc': 'Gateway recipients
-  are retained as stored JSON; more precise address shapes are tracked in #642.'
-'#/components/schemas/deliverMessageBody/properties/recipients_to': 'Gateway recipients
-  are retained as stored JSON; more precise address shapes are tracked in #642.'
+'#/components/schemas/NulFreeJSON/anyOf/2': >-
+  Gateway recipients are retained as stored JSON, any object keys included, without NUL in
+  any key or string at any depth (#2051, TestFuzzGatewayRecipientJSONContract). More precise
+  address shapes are tracked in #642.
 '#/components/schemas/restmailDeliverBody/properties/headers': Mail headers use arbitrary
   header names with lists of string values.
 '#/components/schemas/sampleEmail/properties/metadata': Pipeline metadata is a dictionary
