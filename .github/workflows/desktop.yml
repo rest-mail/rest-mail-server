@@ -110,7 +110,9 @@ jobs:
       - name: Build through the platform Taskfile
         working-directory: desktop
         run: |
-          wails3 task "$BUILD_TARGET" "ARCH=$BUILD_ARCH" "APP_VERSION=$APP_VERSION" "APP_COMMIT=$APP_COMMIT" "APP_BUILT=$APP_BUILT"
+          python3 scripts/run_artifacts.py --root bin/run-artifacts \
+            --run-id "run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$BUILD_PLATFORM" -- \
+            wails3 task "$BUILD_TARGET" "ARCH=$BUILD_ARCH" "APP_VERSION=$APP_VERSION" "APP_COMMIT=$APP_COMMIT" "APP_BUILT=$APP_BUILT"
       - name: Write release metadata
         run: |
           python3 desktop/scripts/release.py stamp --version "$APP_VERSION" --commit "$APP_COMMIT" --built "$APP_BUILT" --output desktop/bin/release.json
@@ -138,6 +140,15 @@ jobs:
       - name: Archive Linux executable
         if: runner.os == 'Linux'
         run: tar -czf "release-assets/RESTMail-$APP_VERSION-linux-amd64.tar.gz" -C desktop/bin RESTMail release.json
+      - name: Upload desktop run artifacts
+        id: run-artifacts
+        if: always() && hashFiles(format('desktop/bin/run-artifacts/run-{0}-{1}-{2}/run.log', github.run_id, github.run_attempt, env.BUILD_PLATFORM)) != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.BUILD_PLATFORM }}
+          path: desktop/bin/run-artifacts/run-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.BUILD_PLATFORM }}/
+          retention-days: 30
+          if-no-files-found: error
       - continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

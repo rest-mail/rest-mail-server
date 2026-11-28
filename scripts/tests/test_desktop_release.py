@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -20,6 +21,53 @@ SCRIPT = ROOT / "desktop/scripts/release.py"
 SPEC = importlib.util.spec_from_file_location("desktop_release", SCRIPT)
 RELEASE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RELEASE)
+RUN_SCRIPT = SCRIPT.with_name("run_artifacts.py")
+RUN_SPEC = importlib.util.spec_from_file_location("desktop_run_artifacts", RUN_SCRIPT)
+RUN_ARTIFACTS = importlib.util.module_from_spec(RUN_SPEC)
+RUN_SPEC.loader.exec_module(RUN_ARTIFACTS)
+
+
+class RunArtifactTests(unittest.TestCase):
+    def test_prunes_only_expired_run_directories(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            now = 100 * 86400
+            cutoff = now - RUN_ARTIFACTS.RETENTION_DAYS * 86400
+            for name, modified in (
+                ("run-expired", cutoff - 1),
+                ("run-at-cutoff", cutoff),
+                ("unrelated", cutoff - 1),
+            ):
+                folder = root / name
+                folder.mkdir()
+                (folder / "run.log").write_text("fixture")
+                os.utime(folder, (modified, modified))
+            current = RUN_ARTIFACTS.prepare_run(root, "run-current", now=now)
+            self.assertEqual(current, (root / "run-current").resolve())
+            self.assertEqual(
+                {folder.name for folder in root.iterdir()},
+                {"run-current", "run-at-cutoff", "unrelated"},
+            )
+
+    def test_failed_command_retains_logs_and_screenshot_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            command = (
+                "import os, sys; from pathlib import Path; "
+                "root = Path(os.environ['RESTMAIL_DESKTOP_RUN_DIR']); "
+                "(root / 'screenshot-fixture.png').write_bytes(b'fixture'); "
+                "print('stdout', flush=True); print('stderr', file=sys.stderr); "
+                "sys.exit(7)"
+            )
+            result = subprocess.run(
+                [sys.executable, str(RUN_SCRIPT), "--root", directory,
+                 "--run-id", "run-failed", "--", sys.executable, "-c", command],
+                capture_output=True, text=True,
+            )
+            run = Path(directory) / "run-failed"
+            self.assertEqual(result.returncode, 7, result.stderr)
+            self.assertEqual((run / "run.log").read_text(), "stdout\nstderr\n")
+            self.assertEqual(result.stdout, "stdout\nstderr\n")
+            self.assertEqual((run / "screenshot-fixture.png").read_bytes(), b"fixture")
 
 
 class DesktopWorkflowTests(unittest.TestCase):
@@ -127,6 +175,18 @@ class DesktopWorkflowTests(unittest.TestCase):
                     "path": "release-assets/*",
                     "if-no-files-found": "error",
                 },
+            )
+
+    def test_every_platform_uploads_run_artifacts_for_30_days(self):
+        for name in ("macos", "windows", "linux"):
+            steps = self.workflow["jobs"][name]["steps"]
+            upload = next(step for step in steps if step.get("id") == "run-artifacts")
+            self.assertTrue(upload["if"].startswith("always()"))
+            self.assertEqual(upload["with"]["retention-days"], 30)
+            self.assertEqual(
+                upload["with"]["path"],
+                "desktop/bin/run-artifacts/run-${{ github.run_id }}-"
+                "${{ github.run_attempt }}-${{ env.BUILD_PLATFORM }}/",
             )
 
     def test_only_named_macos_and_windows_jobs_are_directly_hosted(self):

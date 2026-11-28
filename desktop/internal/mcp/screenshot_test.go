@@ -8,6 +8,8 @@ import (
 	"errors"
 	"image"
 	"image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +27,41 @@ func TestScreenshotPrefersNativeCaptureWithoutBridge(t *testing.T) {
 	content, ok := result.Content[0].(*sdk.ImageContent)
 	if result.IsError || !ok || !bytes.Equal(content.Data, buffer.Bytes()) {
 		t.Fatalf("native PNG unavailable: %#v", result)
+	}
+}
+
+func TestScreenshotRetainsOnlyIsolatedRunCaptures(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("RESTMAIL_DESKTOP_RUN_DIR", dir)
+	t.Setenv("RESTMAIL_DESKTOP_INSTANCE", "")
+	var buffer bytes.Buffer
+	if err := png.Encode(&buffer, image.NewRGBA(image.Rect(0, 0, 4, 3))); err != nil {
+		t.Fatal(err)
+	}
+	_, discovery := startTestServer(t, Options{Screenshot: func(context.Context) ([]byte, error) { return buffer.Bytes(), nil }})
+	client := connect(t, discovery)
+	if call(t, client, "ui_screenshot", map[string]any{}).IsError {
+		t.Fatal("capture failed")
+	}
+	files, err := os.ReadDir(dir)
+	if err != nil || len(files) != 0 {
+		t.Fatalf("unexpected captures without an isolated instance: %v (%v)", files, err)
+	}
+	t.Setenv("RESTMAIL_DESKTOP_INSTANCE", "e2e")
+	for range 2 {
+		if call(t, client, "ui_screenshot", map[string]any{}).IsError {
+			t.Fatal("capture failed")
+		}
+	}
+	files, err = os.ReadDir(dir)
+	if err != nil || len(files) != 2 {
+		t.Fatalf("expected two separate captures: %v (%v)", files, err)
+	}
+	for _, file := range files {
+		data, err := os.ReadFile(filepath.Join(dir, file.Name()))
+		if err != nil || !bytes.Equal(data, buffer.Bytes()) {
+			t.Fatalf("saved capture differs from MCP PNG: %v", err)
+		}
 	}
 }
 
