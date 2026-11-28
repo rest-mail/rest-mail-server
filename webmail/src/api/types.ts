@@ -4959,9 +4959,7 @@ export interface components {
             version: number;
         };
         /** @description Any JSON value without NUL (U+0000) in a string or an object key, at any depth. */
-        NulFreeJSON: string | components["schemas"]["NulFreeJSON"][] | {
-            [key: string]: components["schemas"]["NulFreeJSON"];
-        } | (null | number | boolean);
+        NulFreeJSON: unknown;
         OpenExportSessionBody: {
             /** @enum {string} */
             data: "mail" | "contacts" | "calendar" | "settings";
