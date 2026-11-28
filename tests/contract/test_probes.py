@@ -130,6 +130,18 @@ class ProbeConfig(unittest.TestCase):
         self.assertEqual(self.config["fuzz"]["pin"]["recipients"], probes.RECIPIENTS)
         self.assertNotEqual(plan["delivery_recipient"]["address"].split("@")[1], plan["domain"])
 
+    def test_fuzz_holds_restmail_to_at_the_recipient_the_fixtures_make(self):
+        # #2051, finding 5972296353a77f68: a nonempty to wins over recipients (handlers/restmail.go
+        # deliver), so a generated to such as [""] named no mailbox here and the valid body was
+        # rightly 422 undeliverable, although recipients was held. Valid requests only: the
+        # invalid ones still vary to, and recipients stays held for bodies without to.
+        plan = json.loads(probes.FIXTURE_PLAN.read_text())
+        fuzz = self.fuzz_config()["fuzz"]
+        self.assertEqual(fuzz["pin-valid"].get("restmailDeliver"), {"to": [plan["delivery_recipient"]["address"]]})
+        self.assertEqual(fuzz["pin"]["recipients"], [plan["delivery_recipient"]["address"]])
+        self.assertNotIn("to", fuzz["pin"])
+        self.assertNotIn("restmailDeliver", self.config["fuzz"]["pin-valid"])
+
     def test_fuzz_holds_unchanged_since_where_no_mod_sequence_passes_it(self):
         # #2051, finding e3900209d733750b: a generated 1 is stale for a message changed
         # since it was stored, and the 409 message_modified that follows is right.
