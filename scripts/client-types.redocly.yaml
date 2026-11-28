@@ -1,0 +1,4 @@
+plugins:
+  - ./client-types.cjs
+decorators:
+  restmail-client-types/unconstrained-recipient-json: on

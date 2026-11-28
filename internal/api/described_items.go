@@ -123,6 +123,17 @@ func withRequestConstraints(doc map[string]interface{}) {
 			}
 			properties, _ := schema["properties"].(map[string]interface{})
 			switch operation.OperationID {
+			case "deliverMessage":
+				// The recipients are kept as the gateway sent them, any JSON, but the handler
+				// refuses NUL in any string or object key at any depth, 422 before any write
+				// (#2051, finding db4e90ed50953b07). The body is held inline: Vertrag 0.47.0
+				// does not look through a body that refers to a schema with references of its
+				// own, and its fuzz.pin-valid would not find address (tests/contract/probes.py).
+				schemas["NulFreeJSON"] = nulFreeJSONSchema()
+				for _, field := range []string{"recipients_to", "recipients_cc"} {
+					properties[field] = map[string]interface{}{"$ref": "#/components/schemas/NulFreeJSON"}
+				}
+				media["schema"] = schema
 			case "importMessage":
 				flags := properties["flags"].(map[string]interface{})
 				items := flags["items"].(map[string]interface{})
@@ -197,4 +208,20 @@ func withRequestConstraints(doc map[string]interface{}) {
 func unchangedSinceDescription() string {
 	field, _ := reflect.TypeOf(apitypes.UpdateMessageBody{}).FieldByName("UnchangedSince")
 	return field.Tag.Get("description") + "."
+}
+
+// nulFreeJSONSchema is any JSON value with no NUL (U+0000) in a string or an object key, at
+// any depth: what deliverMessage's handler takes as recipients_to and recipients_cc.
+func nulFreeJSONSchema() map[string]interface{} {
+	const nulFree = `^[^\x00]*$`
+	self := map[string]interface{}{"$ref": "#/components/schemas/NulFreeJSON"}
+	return map[string]interface{}{
+		"description": "Any JSON value without NUL (U+0000) in a string or an object key, at any depth.",
+		"anyOf": []interface{}{
+			map[string]interface{}{"type": "string", "pattern": nulFree},
+			map[string]interface{}{"type": "array", "items": self},
+			map[string]interface{}{"type": "object", "propertyNames": map[string]interface{}{"pattern": nulFree}, "additionalProperties": self},
+			map[string]interface{}{"type": []string{"null", "number", "boolean"}},
+		},
+	}
 }

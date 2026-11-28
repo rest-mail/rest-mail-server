@@ -51,7 +51,10 @@ func TestDescriptionRefusesTheRawMessageSpecimen(t *testing.T) {
 			body[name.(string)] = "x"
 		}
 		compiler := jsonschema.NewCompiler()
-		if err := compiler.AddResource(resource, schema); err != nil {
+		// The body refers to the document's components (deliverMessage's NulFreeJSON), so
+		// they go with it.
+		resourceSchema := map[string]interface{}{"allOf": []interface{}{schema}, "components": doc["components"]}
+		if err := compiler.AddResource(resource, resourceSchema); err != nil {
 			t.Fatal(err)
 		}
 		compiled, err := compiler.Compile(resource)

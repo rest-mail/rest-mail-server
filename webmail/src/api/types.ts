@@ -4958,6 +4958,8 @@ export interface components {
             run_count: number;
             version: number;
         };
+        /** @description Any JSON value without NUL (U+0000) in a string or an object key, at any depth. */
+        NulFreeJSON: unknown;
         OpenExportSessionBody: {
             /** @enum {string} */
             data: "mail" | "contacts" | "calendar" | "settings";
@@ -6216,8 +6218,8 @@ export interface components {
             /** Format: byte */
             raw_message?: string;
             received_tls?: boolean | null;
-            recipients_cc?: unknown;
-            recipients_to?: unknown;
+            recipients_cc?: components["schemas"]["NulFreeJSON"];
+            recipients_to?: components["schemas"]["NulFreeJSON"];
             references?: string;
             require_tls?: boolean;
             sender?: string;
@@ -45117,7 +45119,27 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["deliverMessageBody"];
+                "application/json": {
+                    address: string;
+                    body_html?: string;
+                    body_text?: string;
+                    client_ip?: string;
+                    helo_name?: string;
+                    in_reply_to?: string;
+                    message_id?: string;
+                    /** Format: byte */
+                    raw_message?: string;
+                    received_tls?: boolean | null;
+                    recipients_cc?: components["schemas"]["NulFreeJSON"];
+                    recipients_to?: components["schemas"]["NulFreeJSON"];
+                    references?: string;
+                    require_tls?: boolean;
+                    sender?: string;
+                    sender_name?: string;
+                    subject?: string;
+                    tls_cipher?: string;
+                    tls_version?: string & unknown;
+                };
             };
         };
         responses: {

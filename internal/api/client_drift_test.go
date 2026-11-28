@@ -2,12 +2,10 @@ package api
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -20,34 +18,24 @@ func clientTypeDrift(path string, actual, generated []byte) error {
 
 func TestGeneratedClientsMatchServedDescription(t *testing.T) {
 	_, served := liveDescription(t, describedRouters(t).Public)
-	directory := t.TempDir()
-	source, output := filepath.Join(directory, "openapi.json"), filepath.Join(directory, "types.ts")
+	source := filepath.Join(t.TempDir(), "openapi.json")
 	if err := os.WriteFile(source, served, 0600); err != nil {
-		t.Fatal(err)
-	}
-	const generator = "openapi-typescript@7.13.0"
-	command := exec.CommandContext(t.Context(), "npx", "--yes", generator, source, "-o", output)
-	if log, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("generate client types: %v\n%s", err, log)
-	}
-	generated, err := os.ReadFile(output)
-	if err != nil {
 		t.Fatal(err)
 	}
 	for _, client := range []struct{ directory, types string }{
 		{"admin", "src/lib/api-types.ts"}, {"webmail", "src/api/types.ts"},
 	} {
 		t.Run(client.directory, func(t *testing.T) {
-			manifest, err := os.ReadFile(filepath.Join("../..", client.directory, "package.json"))
+			output := filepath.Join(t.TempDir(), "types.ts")
+			command := exec.CommandContext(t.Context(), "npm", "run", "generate-types")
+			command.Dir = filepath.Join("../..", client.directory)
+			command.Env = append(command.Environ(), "RESTMAIL_OPENAPI_SOURCE="+source, "RESTMAIL_TYPES_OUTPUT="+output)
+			if log, err := command.CombinedOutput(); err != nil {
+				t.Fatalf("generate client types: %v\n%s", err, log)
+			}
+			generated, err := os.ReadFile(output)
 			if err != nil {
 				t.Fatal(err)
-			}
-			var scripts struct{ Scripts map[string]string }
-			if err := json.Unmarshal(manifest, &scripts); err != nil {
-				t.Fatal(err)
-			}
-			if !strings.Contains(scripts.Scripts["generate-types"], "npx --yes "+generator+" ") {
-				t.Fatalf("generate-types does not use the checked generator %s", generator)
 			}
 			path := filepath.Join("../..", client.directory, client.types)
 			actual, err := os.ReadFile(path)

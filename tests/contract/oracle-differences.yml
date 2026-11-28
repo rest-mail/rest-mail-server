@@ -2393,16 +2393,6 @@
     Addresses are taken as the gateway gives them, internationalised ones included (EAI): the
     mailbox is looked up as spelled, and a bounce's sender is empty.
 - operation: deliverMessage
-  difference: "request body application/json.properties.recipients_to.*"
-  reason: >-
-    The recipients are the JSON the gateway sent, kept as sent: the API does not narrow it to
-    the oracle's array of addresses.
-- operation: deliverMessage
-  difference: "request body application/json.properties.recipients_cc.*"
-  reason: >-
-    The recipients are the JSON the gateway sent, kept as sent: the API does not narrow it to
-    the oracle's array of addresses.
-- operation: deliverMessage
   difference: "response 200: generated only"
   reason: >-
     The inbound pipeline may quarantine or discard the message: 200 processed, and no message
