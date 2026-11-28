@@ -103,6 +103,12 @@ PROBE_CERTIFICATE_NAME = "contract-probe-certificate"
 # probes are sent, and a domain out of service receives nothing, so a delivery to
 # eve@restmail.test was rightly 422 undeliverable (#2051, finding 5972296353a77f68).
 # The fixture recipient's domain has an id no generated probe draws.
+#
+# A nonempty to wins over recipients (handlers/restmail.go, deliver), so holding
+# recipients alone did not hold a valid request's recipient: a generated to of [""]
+# named no mailbox here, and the 422 undeliverable that followed was right (#2051,
+# finding 5972296353a77f68). Valid requests hold to at the same recipient too
+# (fuzz.pin-valid); invalid ones still vary it.
 FIXTURE_PLAN = Path(__file__).resolve().parent / "fixtureplan/defaults.json"
 # updateMessage's unchanged_since makes the change conditional on the message's
 # mod_seq being at most this value, and a stale one is refused 409 message_modified
@@ -142,6 +148,7 @@ def fuzz_valid_pins():
     plan = json.loads(FIXTURE_PLAN.read_text())
     return {
         "deliverMessage": {"address": plan["delivery_recipient"]["address"]},
+        "restmailDeliver": {"to": [plan["delivery_recipient"]["address"]]},
         "linkAccount": {"address": "someone@example.com", "password": "x"},
         "updateMessage": {"unchanged_since": UNCHANGED_SINCE},
     }
