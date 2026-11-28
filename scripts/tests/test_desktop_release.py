@@ -299,6 +299,66 @@ class ReleaseNotesTests(unittest.TestCase):
             check=False,
         )
 
+    def write_run_report(self, name, platform, completed, **overrides):
+        reports = self.root / "desktop/bin/platform-runs"
+        reports.mkdir(parents=True, exist_ok=True)
+        report = {
+            "platform": platform,
+            "commit": self.git("rev-parse", "HEAD"),
+            "completedAt": completed,
+            "result": "passed",
+            "run": name,
+        }
+        report.update(overrides)
+        (reports / f"{name}.json").write_text(json.dumps(report), encoding="utf-8")
+
+    def assert_tested_platforms(self, *lines):
+        result = self.run_tool("notes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            result.stdout.split("## Tested platforms\n\n", 1)[1].splitlines(),
+            list(lines),
+        )
+
+    def test_notes_list_the_latest_passing_run_for_each_platform(self):
+        self.write_run_report("mac-new", "macOS", "2026-11-26T23:30:00-02:00")
+        self.write_run_report("mac-old", "macOS", "2026-11-27T00:00:00Z")
+        self.write_run_report("windows-run", "Windows", "2026-11-25T09:00:00Z")
+        self.write_run_report("linux-run", "Linux", "2026-11-26T11:00:00Z")
+        self.assert_tested_platforms(
+            "- macOS: 2026-11-27 (mac-new)",
+            "- Windows: 2026-11-25 (windows-run)",
+            "- Linux: 2026-11-26 (linux-run)",
+        )
+
+    def test_notes_mark_a_platform_with_no_report_as_not_tested(self):
+        self.write_run_report("mac-run", "macOS", "2026-11-26T10:00:00Z")
+        self.write_run_report("linux-run", "Linux", "2026-11-26T11:00:00Z")
+        self.assert_tested_platforms(
+            "- macOS: 2026-11-26 (mac-run)",
+            "- Windows: not tested",
+            "- Linux: 2026-11-26 (linux-run)",
+        )
+
+    def test_notes_ignore_failed_runs_and_unusable_evidence(self):
+        self.write_run_report("mac-pass", "macOS", "2026-11-25T10:00:00Z")
+        self.write_run_report("mac-fail", "macOS", "2026-11-26T10:00:00Z", result="failed")
+        self.write_run_report("win-fail", "Windows", "2026-11-26T10:00:00Z", result="failed")
+        self.write_run_report(
+            "linux-other", "Linux", "2026-11-26T10:00:00Z", commit=self.previous
+        )
+        self.write_run_report("linux-invalid-date", "Linux", "not a date")
+        self.write_run_report("linux-no-timezone", "Linux", "2026-11-26T10:00:00")
+        self.write_run_report("linux-no-ref", "Linux", "2026-11-26T10:00:00Z", run="")
+        reports = self.root / "desktop/bin/platform-runs"
+        (reports / "invalid.json").write_text("{", encoding="utf-8")
+        (reports / "array.json").write_text("[]", encoding="utf-8")
+        self.assert_tested_platforms(
+            "- macOS: 2026-11-25 (mac-pass)",
+            "- Windows: not tested",
+            "- Linux: not tested",
+        )
+
     def test_ci_notes_are_scoped_since_previous_desktop_tag(self):
         result = self.run_tool("notes")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -455,7 +515,9 @@ with open(os.environ["CAPTURE"], "a") as output:
         self,
     ):
         build, capture, env, metadata = self.publish_fixture()
+        self.write_run_report("built-mac", "macOS", "2026-11-26T10:00:00Z")
         self.commit("desktop/later.txt", "not in the built version")
+        self.write_run_report("later-windows", "Windows", "2026-11-27T10:00:00Z")
         result = self.publish_tool(build, env)
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = [json.loads(line) for line in capture.read_text().splitlines()]
@@ -474,6 +536,13 @@ with open(os.environ["CAPTURE"], "a") as output:
         self.assertNotIn("first desktop", publishing["notes"])
         self.assertNotIn("not in the built version", publishing["notes"])
         self.assertNotIn("server only", publishing["notes"])
+        self.assertIn(
+            "## Tested platforms\n\n"
+            "- macOS: 2026-11-26 (built-mac)\n"
+            "- Windows: not tested\n"
+            "- Linux: not tested\n",
+            publishing["notes"],
+        )
         self.assertEqual(
             next(call for call in calls if call["tool"] == "ditto")["args"][:3],
             ["-c", "-k", "--keepParent"],
