@@ -1084,6 +1084,19 @@ tasks:
         printf '%s' "$CONTRACT_INVITATION_REQUEST" |
           docker exec -i -- "${CONTRACT_FIXTURE_PROJECT}-api" ${RESTMAIL_FIXTURE_EXEC:-go run ./tests/contract/fixtures} --test-domain=restmail.test --invitation-probe
 
+  test:contract-invitation-state:
+    desc: Read invitation eligibility for an account in the disposable contract topology
+    env:
+      CONTRACT_FIXTURE_CONFIG: '{{if and .TOPOLOGY_CONFIG (eq .CONFIG .TOPOLOGY_CONFIG)}}restmail.test{{else}}{{.CONFIG}}{{end}}'
+      CONTRACT_FIXTURE_PROJECT: '{{.RESTMAIL_PROJECT}}'
+    cmds:
+      - |
+        if [ "$CONTRACT_FIXTURE_CONFIG" != "restmail.test" ] || [ -z "$CONTRACT_FIXTURE_PROJECT" ] || [ -z "${CONTRACT_INVITATION_ACCOUNT:-}" ]; then
+          echo "invitation state requires an account id and the disposable restmail.test config" >&2
+          exit 1
+        fi
+        docker exec -- "${CONTRACT_FIXTURE_PROJECT}-api" ${RESTMAIL_FIXTURE_EXEC:-go run ./tests/contract/fixtures} --test-domain=restmail.test --invitation-account="$CONTRACT_INVITATION_ACCOUNT"
+
   test:contract-send-key-fixture:
     desc: Prepare a fresh send key on the disposable contract topology
     env:

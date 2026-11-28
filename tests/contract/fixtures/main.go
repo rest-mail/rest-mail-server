@@ -27,6 +27,7 @@ func main() {
 	retryOnly := flag.Bool("retry-only", false, "replenish only the retry example's queue entry, leaving every other fixture as it is")
 	linkOnly := flag.Bool("link-account-only", false, "prepare the generated account-link proof after account-creation probes")
 	invitationProbe := flag.Bool("invitation-probe", false, "prepare an invitation for the generated token read as JSON on stdin")
+	invitationAccount := flag.Uint64("invitation-account", 0, "read invitation eligibility for this account id")
 	sendKeyProbe := flag.Bool("send-key-probe", false, "prepare a disposable account's generated send key read as JSON on stdin")
 	apiKeys := flag.Bool("api-keys", false, "prepare a fresh account for real-MFA API key checks")
 	domainTenants := flag.Bool("domain-tenants", false, "prepare the domain administrators of the ownership phase")
@@ -37,7 +38,7 @@ func main() {
 	reportPhase := flag.String("report-targets", "", "top up the held mail one report-only phase consumes (authorization or ownership); no gate calls this")
 	flag.Parse()
 	modes := 0
-	for _, on := range []bool{*linkOnly, *invitationProbe, *sendKeyProbe, *apiKeys, *domainTenants, *mfaAdmin, *deliveryRecipient, *heldMailOnly, *queueEntryOnly, *reportPhase != ""} {
+	for _, on := range []bool{*linkOnly, *invitationProbe, *invitationAccount != 0, *sendKeyProbe, *apiKeys, *domainTenants, *mfaAdmin, *deliveryRecipient, *heldMailOnly, *queueEntryOnly, *reportPhase != ""} {
 		if on {
 			modes++
 		}
@@ -62,6 +63,12 @@ func main() {
 	if err == nil {
 		if *sendKeyProbe {
 			err = prepareSendKeyRequest(database, *domain, os.Stdin)
+		} else if *invitationAccount != 0 {
+			var state string
+			state, err = invitationState(database, *invitationAccount)
+			if err == nil {
+				fmt.Printf("INVITATION_STATE=%s\n", state)
+			}
 		} else if *invitationProbe {
 			var request struct {
 				Token string `json:"token"`
@@ -126,6 +133,27 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Println("contract fixtures prepared")
+}
+
+// This reads the documented preconditions without minting an invitation or
+// relying on the invitation endpoint's response to decide what it should be.
+func invitationState(database *gorm.DB, id uint64) (string, error) {
+	var account models.Mailbox
+	err := database.Select("id", "active", "credential_epoch", "last_password_change").First(&account, id).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "missing", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	var credentials int64
+	if err := database.Model(&models.Credential{}).Where("account_id = ?", id).Count(&credentials).Error; err != nil {
+		return "", err
+	}
+	if !account.Active || account.CredentialEpoch != 0 || account.LastPasswordChange != nil || credentials != 0 {
+		return "ineligible", nil
+	}
+	return "eligible", nil
 }
 
 // A fresh account lets each CI run enroll real MFA without resetting either

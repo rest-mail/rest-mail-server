@@ -5,6 +5,7 @@ import os
 import tempfile
 import threading
 import unittest
+import xml.etree.ElementTree as ET
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -18,9 +19,12 @@ class RefusalServer(BaseHTTPRequestHandler):
         pass
 
     def do_POST(self):
+        self.server.paths.append(self.path)
         self.server.received.append(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         answer = json.dumps(self.server.answer).encode()
         self.send_response(self.server.status)
+        if self.server.status == 303:
+            self.send_header("Location", "/unexpected")
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(answer)))
         self.end_headers()
@@ -47,6 +51,10 @@ class RefusalProbes(unittest.TestCase):
                 "policies": {"type": "array", "minItems": 1, "items": {"type": "object"}},
             },
         }
+        invitation = {
+            "type": "object", "required": ["data"],
+            "properties": {"data": {"type": "object", "required": ["token"]}},
+        }
         spec = {"components": {"schemas": {"Report": report, "Error": error}}, "paths": {
             "/.well-known/smtp-tlsrpt": {"post": {
                 "operationId": "receiveTlsReport",
@@ -55,7 +63,10 @@ class RefusalProbes(unittest.TestCase):
             }},
             "/api/v1/admin/mailboxes/{id}/invitation": {"post": {
                 "operationId": "inviteAccount",
-                "responses": {"409": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}}},
+                "responses": {
+                    "201": {"content": {"application/json": {"schema": invitation}}},
+                    "409": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Error"}}}},
+                },
             }},
         }}
         spec_path = self.directory / "openapi.json"
@@ -66,6 +77,7 @@ class RefusalProbes(unittest.TestCase):
         probe_refusals.description.cache_clear()
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), RefusalServer)
         self.server.received = []
+        self.server.paths = []
         self.server.status = 422
         self.server.answer = {"error": {
             "code": "validation_failed", "message": "Request body failed validation",
@@ -144,6 +156,85 @@ class RefusalProbes(unittest.TestCase):
         probe_refusals.send_refusal_probe(transaction, 409, "account_not_invitable", "The fixture administrator holds credentials")
         self.assertEqual(self.server.received, [b""])
         self.assertTrue(transaction["skip"])
+
+    def invitation(self):
+        transaction = self.transaction("")
+        transaction.update(
+            operationId="inviteAccount",
+            name="/api/v1/admin/mailboxes/{id}/invitation > Invite an account to choose its first password > 201 > application/json",
+            fullPath="/api/v1/admin/mailboxes/2/invitation",
+        )
+        return transaction
+
+    def test_a_credentialed_generated_target_must_return_the_documented_409(self):
+        transaction = self.invitation()
+        self.server.status = 409
+        self.server.answer = {"error": {"code": "account_not_invitable", "message": "Already holds credentials"}}
+        probe_refusals.send_invitation_probe(transaction, "ineligible")
+        self.assertEqual(self.server.paths, [transaction["fullPath"]])
+        receipt = json.loads(self.evidence.read_text())
+        self.assertEqual((receipt["status"], receipt["code"]), (409, "account_not_invitable"))
+
+    def test_an_eligible_generated_target_must_return_201(self):
+        transaction = self.invitation()
+        self.server.status = 201
+        self.server.answer = {"data": {"token": "result-secret"}}
+        probe_refusals.send_invitation_probe(transaction, "eligible")
+        self.assertEqual(self.server.paths, [transaction["fullPath"]])
+        evidence = self.evidence.read_text()
+        self.assertEqual(json.loads(evidence)["status"], 201)
+        self.assertNotIn("result-secret", evidence)
+        self.server.answer = {"data": {}}
+        with self.assertRaisesRegex(RuntimeError, "outside the documented schema"):
+            probe_refusals.send_invitation_probe(self.invitation(), "eligible")
+        self.assertEqual(self.evidence.read_text(), evidence)
+
+    def test_unexpected_invitation_responses_fail_without_a_receipt(self):
+        for state, status, answer in (
+            ("eligible", 200, {"data": {"token": "result-secret"}}),
+            ("eligible", 303, {}),
+            ("ineligible", 201, {"data": {"token": "result-secret"}}),
+            ("ineligible", 409, {"error": {"code": "wrong_conflict", "message": "Wrong"}}),
+            ("ineligible", 500, {"error": {"code": "internal_error", "message": "Failed"}}),
+        ):
+            with self.subTest(state=state, status=status, answer=answer):
+                transaction = self.invitation()
+                self.server.status, self.server.answer = status, answer
+                with self.assertRaisesRegex(RuntimeError, f"got {status}") as failure:
+                    probe_refusals.send_invitation_probe(transaction, state)
+                self.assertNotIn("result-secret", str(failure.exception))
+                self.assertNotIn("skip", transaction)
+                self.assertFalse(self.evidence.exists())
+
+    def test_verified_fuzz_sends_count_as_passes_without_overriding_failures(self):
+        self.evidence.write_text("")
+        probe_refusals.record_fuzz_passes(self.directory, self.evidence)
+        transaction = self.invitation()
+        self.server.status = 409
+        self.server.answer = {"error": {"code": "account_not_invitable", "message": "Already holds credentials"}}
+        probe_refusals.send_invitation_probe(transaction, "ineligible")
+        valid = 'fuzz: ' + transaction["name"] + ' · path parameter "id" · valid'
+        invalid = valid.removesuffix("valid") + "invalid"
+        skipped = 'every generated path parameter "id" was skipped or replaced by a hook before it was sent'
+        report, junit = self.directory / "fuzz.json", self.directory / "fuzz.xml"
+        suite = ET.Element("testsuite", {"skipped": "1"})
+        ET.SubElement(ET.SubElement(suite, "testcase", {"name": valid}), "skipped")
+        ET.SubElement(ET.SubElement(suite, "testcase", {"name": invalid}), "failure")
+        ET.ElementTree(suite).write(junit, encoding="utf-8")
+        report.write_text(json.dumps({
+            "summary": {"passing": 0, "skipped": 1, "failing": 1},
+            "results": [
+                {"name": valid, "status": "skip", "errors": [skipped]},
+                {"name": invalid, "status": "fail", "errors": ["unexpected response"]},
+            ],
+        }))
+        probe_refusals.record_fuzz_passes(self.directory, self.evidence)
+        probe_refusals.record_fuzz_passes(self.directory, self.evidence)
+        document = json.loads(report.read_text())
+        self.assertEqual(document["summary"], {"passing": 1, "skipped": 0, "failing": 1})
+        self.assertEqual([row["status"] for row in document["results"]], ["pass", "fail"])
+        self.assertIn('skipped="0"', junit.read_text())
+        self.assertNotIn("<skipped", junit.read_text())
 
     def test_the_gate_requires_a_receipt_for_every_ended_business_probe(self):
         transaction = self.transaction('{"organization-name":"reporter","policies":[{}]}')

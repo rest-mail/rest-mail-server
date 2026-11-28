@@ -105,6 +105,35 @@ class Invitations(unittest.TestCase):
             self.assertEqual(self.invite("201", placeholder)["fullPath"], INVITE.format(placeholder))
         self.assertEqual(self.created(), [])
 
+    def test_fuzz_prepares_the_201_baseline_and_checks_drawn_ids_unchanged(self):
+        with patch.dict("os.environ", {"CONTRACT_FUZZ": "1"}), \
+                patch.object(self.module.subprocess, "run") as lookup, \
+                patch.object(self.module, "send_invitation_probe") as send:
+            baseline = self.invite("201")
+            self.assertEqual(baseline["fullPath"], INVITE.format(41))
+            self.assertNotIn("password", self.created()[0])
+            lookup.assert_not_called()
+            send.assert_not_called()
+            for account_id, state in ((2, "ineligible"), (41, "eligible"), (12, "missing")):
+                with self.subTest(account_id=account_id):
+                    send.reset_mock()
+                    lookup.return_value.stdout = f"INVITATION_STATE={state}\n"
+                    transaction = self.invite("201", str(account_id))
+                    self.assertEqual(transaction["fullPath"], INVITE.format(account_id))
+                    self.assertEqual(
+                        lookup.call_args.kwargs["env"]["CONTRACT_INVITATION_ACCOUNT"],
+                        str(account_id),
+                    )
+                    if state == "missing":
+                        send.assert_not_called()
+                    else:
+                        send.assert_called_once_with(transaction, state)
+            lookup.reset_mock()
+            for placeholder in ("0", "abc"):
+                self.assertEqual(self.invite("201", placeholder)["fullPath"], INVITE.format(placeholder))
+            lookup.assert_not_called()
+        self.assertEqual(len(self.created()), 1)
+
     def test_accounts_are_named_by_time_and_the_stash_holds_no_count(self):
         self.invite("201")
         self.invite("201")
