@@ -28,6 +28,7 @@ func TestAccountValidationExamples(t *testing.T) {
 		{"createAPIKey", "permissions_missing"}, {"createAPIKey", "permissions_empty"}, {"createAPIKey", "permissions_too_many"},
 		{"createAPIKey", "permissions_wrong_type"}, {"createAPIKey", "permission_scope_missing"},
 		{"createAPIKey", "permission_capability_wrong_type"}, {"createAPIKey", "permission_unknown_field"},
+		{"createAPIKey", "wildcard_capability"},
 		{"createAPIKey", "expires_at_malformed"}, {"createAPIKey", "expires_at_wrong_type"}, {"createAPIKey", "expires_at_past"},
 		{"updateAPIKey", "permissions_missing"}, {"updateAPIKey", "body_array"}, {"updateAPIKey", "malformed_json"},
 		{"updateAPIKey", "permissions_empty"}, {"updateAPIKey", "permissions_too_many"}, {"updateAPIKey", "permissions_wrong_type"},
