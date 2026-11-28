@@ -45,7 +45,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mfa_admin  # noqa: E402
 import rate_limits
 import owner_key  # noqa: E402
-from probe_refusals import send_refusal_probe, tls_report_refusal  # noqa: E402
+from probe_refusals import send_invitation_probe, send_refusal_probe, tls_report_refusal  # noqa: E402
 import fixture_command
 import reset_seed
 from identities import address_key, domain_key
@@ -6022,6 +6022,17 @@ def invite_an_account_without_credentials(transaction):
     path, _, query = transaction["fullPath"].partition("?")
     mailboxes, placeholder, _ = path.rstrip("/").rsplit("/", 2)
     name = transaction.get("name", "")
+    if os.environ.get("CONTRACT_FUZZ") == "1":
+        # Vertrag 0.47 sends the example as a baseline before drawing ids.
+        # Baseline and generated sends carry the same source name in hooks.
+        baselines = hooks.stash.setdefault("fuzz_invitation_baselines", set())
+        if name in baselines:
+            if " > 201 > " in name and re.fullmatch(r"[0-9]{1,19}", placeholder):
+                account_id = int(placeholder)
+                if 0 < account_id <= 2**63 - 1:
+                    check_generated_invitation(transaction, account_id)
+            return
+        baselines.add(name)
     # The minimum-id probe of the 201 names the fixture admin (1), who holds a
     # password: its 409 is the rule, not a disagreement, and no account at id 1
     # can be invitable. TestInvitationCanonicalExamples proves both sides. A
@@ -6053,6 +6064,28 @@ def invite_an_account_without_credentials(transaction):
     transaction["fullPath"] = f"{mailboxes}/{account_id:d}/invitation" + (
         "?" + query if query else ""
     )
+
+
+def check_generated_invitation(transaction, account_id):
+    """Check eligibility independently before sending the drawn id unchanged."""
+    result = subprocess.run(
+        ["chore", "test:contract-invitation-state"],
+        env=dict(os.environ, CONTRACT_INVITATION_ACCOUNT=str(account_id)),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=fixture_command.TIMEOUT_SECONDS,
+    )
+    state = next((
+        line.removeprefix("INVITATION_STATE=")
+        for line in result.stdout.splitlines()
+        if line.startswith("INVITATION_STATE=")
+    ), None)
+    if state is None:
+        raise RuntimeError(f"the invitation fixture reported no state for account {account_id}")
+    if state == "missing":
+        return  # Vertrag already handles a generated path id that names nothing.
+    send_invitation_probe(transaction, state)
 
 
 @hooks.before("acceptInvitation")

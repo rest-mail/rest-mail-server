@@ -274,6 +274,8 @@ own-data)
   exit "$code"
   ;;
 fuzz)
+  export CONTRACT_PROBE_REPLAYS="$logs/contract-fuzz-invitations.log"
+  : >"$CONTRACT_PROBE_REPLAYS"
   # The mailbox probes.py pins deliverMessage's generated bodies to.
   chore test:contract-delivery-recipient || echo "the delivery recipient could not be prepared; deliverMessage's fuzz probes answer 404"
   python3 -B tests/contract/probes.py "$out/vertrag-run.yml" "$out/vertrag-probes.yml" "$out/fuzz.xml"
@@ -281,9 +283,11 @@ fuzz)
   CONTRACT_FUZZ=1 "$CONTRACT_VERTRAG" run --config "$out/vertrag-probes.yml" --sequence --phases fuzz "${select[@]}" \
     >"$logs/contract-fuzz.log" 2>&1 || echo "vertrag exited $?: findings are in the report"
   if drop_unmatched_pin "$logs/contract-fuzz.log" "$out/fuzz"; then
+    : >"$CONTRACT_PROBE_REPLAYS"
     CONTRACT_FUZZ=1 "$CONTRACT_VERTRAG" run --config "$out/vertrag-probes.yml" --sequence --phases fuzz "${select[@]}" \
       >"$logs/contract-fuzz.log" 2>&1 || echo "vertrag exited $?: findings are in the report"
   fi
   cat "$logs/contract-fuzz.log"
+  python3 -B tests/contract/probe_refusals.py --fuzz "$out" "$CONTRACT_PROBE_REPLAYS"
   ;;
 esac
