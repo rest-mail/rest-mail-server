@@ -253,3 +253,39 @@ func TestScanCheckpointPrunesMovesDeletesAndResumes(t *testing.T) {
 		t.Fatalf("move lost: %+v %v", message, err)
 	}
 }
+
+func TestScanSweepKeepsMessagesObservedDuringTheScan(t *testing.T) {
+	store := testStore(t)
+	ctx := context.Background()
+	if err := store.PutFolders(ctx, []apitypes.FolderSummary{{Folder: "INBOX"}}); err != nil {
+		t.Fatal(err)
+	}
+	stale := fixture(1, "stale", "")
+	if err := store.Put(ctx, stale, false); err != nil {
+		t.Fatal(err)
+	}
+	_, generation, err := store.BeginScan(ctx, "INBOX")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The scan has asked the server for INBOX. Before its page is saved, a
+	// live response shows a newer message and a newer copy of a known one.
+	if err = store.PutBatch(ctx, []apitypes.Message{fixture(2, "observed", "")}, false, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.Put(ctx, fixture(3, "fetched", "body"), true); err != nil {
+		t.Fatal(err)
+	}
+	if err = store.SavePage(ctx, "INBOX", "", generation, 42, []apitypes.Message{fixture(4, "listed", "")}, true); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []uint{2, 3, 4} {
+		if _, err = store.Get(ctx, id, false); err != nil {
+			t.Fatalf("message %d swept by a scan that listed the folder before it was observed: %v", id, err)
+		}
+	}
+	// A row written before the scan began and missing from its listing is gone.
+	if _, err = store.Get(ctx, 1, false); err != sql.ErrNoRows {
+		t.Fatalf("stale row survived the sweep: %v", err)
+	}
+}
