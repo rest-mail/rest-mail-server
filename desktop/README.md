@@ -370,6 +370,9 @@ After changing stack code, run `down`, then `up` to rebuild.
 
 ## Desktop automation (MCP)
 
+For Windows and Linux VM setup and release smoke checks, see the
+[desktop platform runbook](docs/platforms.md).
+
 Development builds enable the embedded MCP server automatically. Production builds
 disable it unless launched with `--mcp`, `--mcp-stdio`, or
 `RESTMAIL_DESKTOP_MCP=1`. HTTP binds to an available ephemeral port on `127.0.0.1`.
