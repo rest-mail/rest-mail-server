@@ -142,6 +142,7 @@ jobs:
         run: tar -czf "release-assets/RESTMail-$APP_VERSION-linux-amd64.tar.gz" -C desktop/bin RESTMail release.json
       - name: Upload desktop run artifacts
         id: run-artifacts
+        continue-on-error: true
         if: always() && hashFiles(format('desktop/bin/run-artifacts/run-{0}-{1}-{2}/run.log', github.run_id, github.run_attempt, env.BUILD_PLATFORM)) != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
