@@ -282,6 +282,10 @@ func (store *Store) Put(ctx context.Context, message apitypes.Message, body bool
 	return store.PutBatch(ctx, []apitypes.Message{message}, body, 0)
 }
 
+// PutBatch stores message headers and, when body is set, their bodies. A
+// scan passes its generation. Every other writer passes zero: the row then
+// takes its folder's current generation, so a scan that listed the folder
+// before this write cannot sweep a message the server has just returned.
 func (store *Store) PutBatch(ctx context.Context, messages []apitypes.Message, body bool, generation int64) error {
 	transaction, err := store.writer.BeginTx(ctx, nil)
 	if err != nil {
@@ -300,7 +304,7 @@ func (store *Store) PutBatch(ctx context.Context, messages []apitypes.Message, b
 		}
 		_, err = transaction.ExecContext(ctx, `INSERT INTO messages
  (id,folder,thread_id,subject,sender,recipients_to,recipients_cc,received_at,size_bytes,is_read,has_attachments,metadata,search_body,body_cached,generation)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,CASE WHEN ?>0 THEN ? ELSE (SELECT coalesce(max(generation),0) FROM folders WHERE name=?) END) ON CONFLICT(id) DO UPDATE SET
  folder=excluded.folder,thread_id=excluded.thread_id,subject=excluded.subject,sender=excluded.sender,
  recipients_to=excluded.recipients_to,recipients_cc=excluded.recipients_cc,received_at=excluded.received_at,
  size_bytes=excluded.size_bytes,is_read=excluded.is_read,has_attachments=excluded.has_attachments,metadata=excluded.metadata,
@@ -308,7 +312,7 @@ func (store *Store) PutBatch(ctx context.Context, messages []apitypes.Message, b
  body_cached=max(messages.body_cached,excluded.body_cached),
  needs_body=CASE WHEN excluded.body_cached THEN 0 ELSE messages.needs_body END,
  generation=CASE WHEN excluded.generation>0 THEN excluded.generation ELSE messages.generation END`,
-			message.ID, message.Folder, message.ThreadID, message.Subject, addresses(message.SenderName+" "+message.Sender), addresses(string(message.RecipientsTo)), addresses(string(message.RecipientsCc)), message.ReceivedAt.Unix(), message.SizeBytes, message.IsRead, message.HasAttachments, string(metadata), text+" "+HTMLText(html), body, generation)
+			message.ID, message.Folder, message.ThreadID, message.Subject, addresses(message.SenderName+" "+message.Sender), addresses(string(message.RecipientsTo)), addresses(string(message.RecipientsCc)), message.ReceivedAt.Unix(), message.SizeBytes, message.IsRead, message.HasAttachments, string(metadata), text+" "+HTMLText(html), body, generation, generation, message.Folder)
 		if err != nil {
 			return err
 		}
