@@ -316,6 +316,21 @@ Regenerate TypeScript bindings after changing a registered Go service:
 cd desktop && wails3 generate bindings -clean=true -ts -i
 ```
 
+### macOS webview token isolation test
+
+Generate the bindings and build the frontend first. In a logged-in macOS
+desktop session, run this from `desktop/`:
+
+```sh
+go test -tags webviewtest -run '^TestWebviewTokenIsolation$' -count=1 -v .
+```
+
+The test launches an isolated copy of the app with Wails' loopback inspector.
+It signs in against a synthetic HTTP server and checks the live webview's API
+responses, cookies, storage, globals, session bindings, and UI bridge. A control
+places the fixture token into session storage and verifies that the check
+detects it. The test needs macOS WindowServer and runs without Docker.
+
 ## Local mail delivery stack
 
 On macOS with Docker Desktop, Go, and the existing desktop fixture database:
