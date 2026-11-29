@@ -557,6 +557,26 @@ local `desktop/bin/RESTMail.app` with `ditto` and publish it with `release.json`
 The tag is `desktop-v<version>`, its target is the build's recorded commit,
 and its title is `REST Mail desktop <version>`. Notes list commits touching
 `desktop/` or `webmail/` since the previous desktop tag, through the built commit.
+The **Tested platforms** section uses the latest passing run for each platform
+with the same commit as the release. After running the app, save one UTF-8 JSON
+report per run in `desktop/bin/platform-runs/` on the publishing machine. For
+example, a report for a completed macOS run has these fields:
+
+```json
+{
+  "platform": "macOS",
+  "commit": "<full commit from the build's release.json>",
+  "completedAt": "2026-11-26T18:00:00Z",
+  "result": "passed",
+  "run": "<URL or artifact reference for the run evidence>"
+}
+```
+
+Use `macOS`, `Windows` or `Linux`, a completion timestamp with a time zone,
+and `passed` or `failed` for the result. Release notes display dates in UTC
+and show **not tested** when a platform has no matching passing report.
+The Desktop workflow's build archives do not supply run evidence.
+
 Publishing refuses dirty builds, commits absent from all remote branches, and
 existing releases. It fetches remote refs and prints a `git push` command when
 needed, but never pushes. Authenticated `gh` is required. `chore desktop:ship`

@@ -7,10 +7,13 @@ import re
 import shutil
 import subprocess
 import sys
-import time
 import tempfile
+import time
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
+
+PLATFORMS = ("macOS", "Windows", "Linux")
 
 
 def output(*command):
@@ -38,7 +41,45 @@ def installed_notes(install_dir):
     )
 
 
-def release_notes(revision="HEAD", exclude_tag=None):
+def tested_platforms(reports_dir, commit):
+    """Render the latest passing app run recorded for each release platform."""
+    latest = {}
+    for path in sorted(reports_dir.glob("*.json")):
+        try:
+            report = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(report, dict):
+                continue
+            if report.get("result") != "passed" or report.get("commit") != commit:
+                continue
+            platform_name = report["platform"]
+            reference = report["run"]
+            completed = datetime.fromisoformat(report["completedAt"])
+            if completed.utcoffset() is None:
+                continue
+            completed = completed.astimezone(UTC)
+        except (OSError, ValueError, KeyError, TypeError, OverflowError):
+            continue
+        if (
+            platform_name not in PLATFORMS
+            or not isinstance(reference, str)
+            or not reference.strip()
+            or not reference.isprintable()
+        ):
+            continue
+        if platform_name not in latest or completed > latest[platform_name][0]:
+            latest[platform_name] = completed, reference
+
+    lines = ["## Tested platforms", ""]
+    for platform_name in PLATFORMS:
+        evidence = "not tested"
+        if platform_name in latest:
+            completed, reference = latest[platform_name]
+            evidence = f"{completed.date().isoformat()} ({reference})"
+        lines.append(f"- {platform_name}: {evidence}")
+    return "\n".join(lines)
+
+
+def release_notes(revision="HEAD", exclude_tag=None, reports_dir=None):
     tags = output(
         "git",
         "tag",
@@ -56,10 +97,14 @@ def release_notes(revision="HEAD", exclude_tag=None):
         ),
         None,
     )
-    return (
+    changes = (
         notes(previous, revision)
         or "No desktop or webmail commits since the previous desktop release."
     )
+    if reports_dir is None:
+        reports_dir = Path("desktop/bin/platform-runs")
+    commit = output("git", "rev-parse", "--verify", f"{revision}^{{commit}}")
+    return f"{changes}\n\n{tested_platforms(reports_dir, commit)}"
 
 
 SEMVER = re.compile(r"(\d+)\.(\d+)\.(\d+)")
@@ -184,7 +229,10 @@ def publish(build_dir):
         manifest = staging / "release.json"
         manifest.write_text(json.dumps(metadata) + "\n")
         changelog = staging / "release-notes.txt"
-        changelog.write_text(release_notes(commit, exclude_tag=tag) + "\n")
+        changelog.write_text(
+            release_notes(commit, exclude_tag=tag, reports_dir=build_dir / "platform-runs")
+            + "\n"
+        )
         subprocess.run(
             [
                 "gh",
