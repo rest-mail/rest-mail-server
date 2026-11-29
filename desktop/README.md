@@ -604,3 +604,19 @@ publishes a GitHub release and has read-only contents permissions. Linux uses
 its own runner gate and requires GTK 4 and WebKitGTK 6.0 at runtime. Only the
 native macOS and Windows build jobs use fixed GitHub-hosted runners. macOS
 builds are ad-hoc signed, not notarized; Windows executables are unsigned.
+
+### Desktop run artifacts
+
+From the repository root, wrap a synthetic-data suite command with
+`python3 desktop/scripts/run_artifacts.py --root desktop/bin/run-artifacts --run-id run-<unique-id> -- <suite command>`.
+The recorder streams command output to the terminal and saves it in
+`run.log`. Launch the app as an isolated `RESTMAIL_DESKTOP_INSTANCE` from
+that command to save a PNG for each successful MCP `ui_screenshot` call
+in the run directory. Starting a run prunes run directories last modified
+more than 30 days ago.
+
+The Desktop workflow uploads each platform's build log using the GitHub
+run ID, attempt and platform in the artifact name. GitHub keeps the upload
+for 30 days. Build logs alone supply no passing suite report. For a
+completed suite run, save the platform report described under
+[Release cycle](#release-cycle) and put the exact run ID or artifact URL in `run`.

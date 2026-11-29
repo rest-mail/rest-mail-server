@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"image/png"
+	"os"
 	"strings"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/rest-mail/rest-mail-server/desktop/internal/imapmail"
+	"github.com/rest-mail/rest-mail-server/desktop/internal/instance"
 	"github.com/rest-mail/rest-mail-server/desktop/internal/thunderbird"
 )
 
@@ -164,6 +166,7 @@ func uiTool[Args any](server *Server, name, action string) {
 			if err == nil {
 				result := screenshotResult(map[string]any{"data": base64.StdEncoding.EncodeToString(data)})
 				if !result.IsError {
+					server.retainScreenshot(result)
 					return result, nil, nil
 				}
 				err = errors.New("native capture returned invalid PNG")
@@ -188,6 +191,7 @@ func uiTool[Args any](server *Server, name, action string) {
 			if result.IsError {
 				return server.toolFailure(name, "invalid_screenshot", errors.New("UI bridge returned invalid PNG")), nil, nil
 			}
+			server.retainScreenshot(result)
 			return result, nil, nil
 		}
 		return server.result(value), nil, nil
@@ -213,6 +217,25 @@ func screenshotResult(value any) *sdk.CallToolResult {
 		return toolError("invalid_screenshot")
 	}
 	return &sdk.CallToolResult{Content: []sdk.Content{&sdk.ImageContent{Data: data, MIMEType: "image/png"}}}
+}
+
+func (server *Server) retainScreenshot(result *sdk.CallToolResult) {
+	dir := os.Getenv("RESTMAIL_DESKTOP_RUN_DIR")
+	if dir == "" || instance.Name(os.Getenv("RESTMAIL_DESKTOP_INSTANCE")) == "" {
+		return
+	}
+	file, err := os.CreateTemp(dir, "screenshot-*.png")
+	if err == nil {
+		_, err = file.Write(result.Content[0].(*sdk.ImageContent).Data)
+		closeErr := file.Close()
+		err = errors.Join(err, closeErr)
+		if err != nil {
+			os.Remove(file.Name())
+		}
+	}
+	if err != nil {
+		server.logs.Write([]byte("ui_screenshot: could not save run screenshot: " + err.Error() + "\n"))
+	}
 }
 
 func (server *Server) registerTools() {

@@ -254,6 +254,7 @@ class WorkflowWiringTests(unittest.TestCase):
 SECOND_TRY = " (second try)"
 READ_BY_PEOPLE = {
     "desktop-${{ env.BUILD_PLATFORM }}",
+    "desktop-run-${{ github.run_id }}-${{ github.run_attempt }}-${{ env.BUILD_PLATFORM }}",
     "go-imap-statement-coverage",
     "go-imap-fuzz-findings",
     "api-contract-changes",
