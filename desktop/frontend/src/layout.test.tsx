@@ -64,10 +64,19 @@ describe('desktop mail layout preferences', () => {
   it('shows branded, accessible layout and pane controls with selected states', () => {
     const { container } = render(<DesktopTabs events={events}><div>Mailbox</div></DesktopTabs>);
     expect(screen.getByLabelText('REST Mail').querySelector('img')?.getAttribute('src')).toBe('/rest-mail-icon.svg');
+    fireEvent.click(screen.getByTestId('view-menu'));
     expect(screen.getByRole('button', { name: 'Three columns' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'List above reader' }));
     expect(container.firstElementChild?.getAttribute('data-layout')).toBe('stacked');
+    fireEvent.click(screen.getByTestId('view-menu'));
     expect(screen.getByRole('button', { name: 'List above reader' }).getAttribute('aria-pressed')).toBe('true');
+    for (const [name, layout] of [['Turns', 'turns'], ['Night desk', 'night']]) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(container.firstElementChild?.getAttribute('data-layout')).toBe(layout);
+      expect(screen.queryByRole('button', { name: 'Show folder pane' })).toBeNull();
+      fireEvent.click(screen.getByTestId('view-menu'));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Three columns' }));
     fireEvent.click(screen.getByRole('button', { name: 'Show folder pane' }));
     expect(container.firstElementChild?.getAttribute('data-folders')).toBe('false');
     expect(screen.getByRole('button', { name: 'Show folder pane' }).getAttribute('aria-pressed')).toBe('false');
@@ -76,6 +85,7 @@ describe('desktop mail layout preferences', () => {
   it('opens a full-pane message with a working back action when the reader is hidden', () => {
     useMailStore.setState({ selectedMessageId: 2 });
     const { container } = render(<DesktopTabs events={events}><div>Mailbox</div></DesktopTabs>);
+    fireEvent.click(screen.getByTestId('view-menu'));
     fireEvent.click(screen.getByRole('button', { name: 'Show reader pane' }));
     expect(useMailStore.getState().selectedMessageId).toBeNull();
     expect(container.firstElementChild?.getAttribute('data-reading')).toBe('false');
@@ -95,6 +105,10 @@ describe('desktop mail layout preferences', () => {
     runNativeCommand('view.pane.reader');
     expect(layoutPreferences.get()).toMatchObject({ layout: 'stacked', folders: false, reader: false });
     expect(Call.ByName).toHaveBeenCalledWith('main.Native.SyncState', 'main', expect.objectContaining({ layout: 'stacked', folders: false, reader: false }));
+    runNativeCommand('view.layout.turns');
+    expect(layoutPreferences.get().layout).toBe('turns');
+    runNativeCommand('view.layout.night');
+    expect(layoutPreferences.get().layout).toBe('night');
     runNativeCommand('view.layout.columns');
     expect(layoutPreferences.get().layout).toBe('columns');
     runNativeCommand('view.layout.stacked', 'compose-1');

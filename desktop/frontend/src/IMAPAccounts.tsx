@@ -1,8 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Call } from '@wailsio/runtime';
 import { useAuthStore } from '@webmail/stores/authStore';
 import { useMailStore } from '@webmail/stores/mailStore';
-import { useUIStore } from '@webmail/stores/uiStore';
+import { Field } from './screens/controls';
 import { identity, type SessionBinding } from './session';
 
 export interface IMAPAccount {
@@ -27,7 +27,7 @@ export const accounts = {
   remove: (id: number) => Call.ByName('main.Accounts.RemoveIMAPAccount', id) as Promise<void>,
 };
 
-export function IMAPAccountSheet({ session, onClose }: { session: SessionBinding; onClose: () => void }) {
+export function IMAPAccountForm({ session, onClose }: { session: SessionBinding; onClose: () => void }) {
   const [host, setHost] = useState('');
   const [port, setPort] = useState(993);
   const [smtpHost, setSMTPHost] = useState('');
@@ -53,36 +53,20 @@ export function IMAPAccountSheet({ session, onClose }: { session: SessionBinding
     } finally { setBusy(false); }
   }
 
-  return <div role="dialog" aria-modal="true" aria-label="Add IMAP account" style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'var(--background)', overflowY: 'auto', padding: 32 }}>
-    <form onSubmit={submit} className="desktop-signin-sheet" style={{ margin: 'auto', maxWidth: 480 }}>
-      <h2>Add IMAP account</h2>
-      <p>Passwords stay in the system keychain. IMAP uses TLS on 993 or STARTTLS on 143; SMTP uses STARTTLS on 587 or TLS on 465.</p>
-      <label>Email address<input aria-label="IMAP email address" className="desktop-input" type="email" value={address} onChange={event => setAddress(event.target.value)} required /></label>
-      <label>Username<input aria-label="IMAP username" className="desktop-input" autoComplete="username" value={username} onChange={event => setUsername(event.target.value)} required /></label>
-      <label>Password<input aria-label="IMAP password" data-ui-sensitive className="desktop-input" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></label>
-      <label>IMAP server<input aria-label="IMAP server" className="desktop-input" value={host} onChange={event => setHost(event.target.value)} required /></label>
-      <label>IMAP port<select aria-label="IMAP port" className="desktop-input" value={port} onChange={event => setPort(Number(event.target.value))}><option value={993}>993 — TLS</option><option value={143}>143 — STARTTLS</option></select></label>
-      <label>SMTP server<input aria-label="SMTP server" className="desktop-input" value={smtpHost} onChange={event => setSMTPHost(event.target.value)} required /></label>
-      <label>SMTP port<select aria-label="SMTP port" className="desktop-input" value={smtpPort} onChange={event => setSMTPPort(Number(event.target.value))}><option value={587}>587 — STARTTLS</option><option value={465}>465 — TLS</option></select></label>
-      <button className="desktop-primary" disabled={busy}>{busy ? 'Connecting…' : 'Add IMAP account'}</button>
-      <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
-      {error && <p role="alert">{error}</p>}
-    </form>
-  </div>;
-}
-
-export function DesktopAccountChoice({ session }: { session: SessionBinding }) {
-  const view = useUIStore(state => state.view);
-  const [choice, setChoice] = useState<'choose' | 'rest' | 'imap'>('choose');
-  const signedIn = useAuthStore(state => state.isAuthenticated);
-  useEffect(() => { setChoice('choose'); }, [view]);
-  if (!signedIn || view !== 'addAccount' || choice === 'rest') return null;
-  const close = () => { setChoice('choose'); useUIStore.getState().setView('mail'); };
-  if (choice === 'imap') return <IMAPAccountSheet session={session} onClose={close} />;
-  return <div role="dialog" aria-modal="true" aria-label="Account type" style={{ position: 'fixed', inset: 0, zIndex: 100, background: 'var(--background)', padding: 32 }}>
-    <h2>Add account</h2>
-    <button onClick={() => setChoice('rest')}>REST Mail</button>{' '}
-    <button onClick={() => setChoice('imap')}>IMAP and SMTP</button>{' '}
-    <button onClick={close}>Cancel</button>
-  </div>;
+  const server = (label: 'IMAP' | 'SMTP', value: string, change: (value: string) => void) => <Field label={`${label} server`}><input aria-label={`${label} server`} className="rm-input" autoCapitalize="none" spellCheck={false} value={value} onChange={event => change(event.target.value)} required /></Field>;
+  const security = (label: 'IMAP' | 'SMTP', value: number, change: (value: number) => void, choices: [number, string][]) => <Field label="Port and security"><select aria-label={`${label} port`} className="rm-select" value={value} onChange={event => change(Number(event.target.value))}>{choices.map(([number, name]) => <option key={number} value={number}>{number}, {name}</option>)}</select></Field>;
+  return <form className="rm-add-form" aria-label="Add IMAP account" onSubmit={submit}>
+    <div className="rm-two">
+      <Field label="Email address"><input aria-label="IMAP email address" className="rm-input" type="email" value={address} onChange={event => setAddress(event.target.value)} required /></Field>
+      <Field label="Password"><input aria-label="IMAP password" data-ui-sensitive className="rm-input" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required /></Field>
+      <Field label="Username"><input aria-label="IMAP username" className="rm-input" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={event => setUsername(event.target.value)} required /></Field>
+      <p className="rm-beside">Your password stays in this computer’s keychain. Mail travels only over checked TLS.</p>
+    </div>
+    <div className="rm-ways">
+      <fieldset><legend>Getting mail</legend>{server('IMAP', host, setHost)}{security('IMAP', port, setPort, [[993, 'TLS'], [143, 'STARTTLS']])}</fieldset>
+      <fieldset><legend>Sending mail</legend>{server('SMTP', smtpHost, setSMTPHost)}{security('SMTP', smtpPort, setSMTPPort, [[587, 'STARTTLS'], [465, 'TLS']])}</fieldset>
+    </div>
+    {error && <p className="rm-error" role="alert">{error}</p>}
+    <div className="rm-buttons"><button className="rm-solid rm-button" data-testid="imap-submit" disabled={busy}>{busy ? 'Connecting…' : 'Add account'}</button><button type="button" className="rm-quiet rm-button" disabled={busy} onClick={onClose}>Cancel</button></div>
+  </form>;
 }

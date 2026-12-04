@@ -2,6 +2,10 @@ import { Call } from '@wailsio/runtime';
 import { useEffect, useRef, useState } from 'react';
 import { useMailStore } from '@webmail/stores/mailStore';
 import { useAuthStore } from '@webmail/stores/authStore';
+import { importSheet, useImportSheet } from './importSheet';
+import { TallBrace } from './screens/Braces';
+import { Field } from './screens/controls';
+import { SettingsNav } from './screens/SettingsNav';
 import './thunderbird-import.css';
 
 export interface ImportFolder { id: string; account: string; name: string; destination: string; bytes: number; messages: number; expunged: number; problem?: string }
@@ -24,10 +28,11 @@ export function formatImportBytes(value: number): string {
 }
 
 export function ThunderbirdImport() {
-  const [open, setOpen] = useState(false);
+  const open = useImportSheet();
   const signedIn = useAuthStore(state => state.isAuthenticated);
-  useEffect(() => { const show = () => setOpen(true); window.addEventListener('desktop:import-thunderbird', show); return () => window.removeEventListener('desktop:import-thunderbird', show); }, []);
-  return open && signedIn ? <ThunderbirdImportSheet onClose={() => setOpen(false)} /> : null;
+  useEffect(() => { window.addEventListener('desktop:import-thunderbird', importSheet.open); return () => window.removeEventListener('desktop:import-thunderbird', importSheet.open); }, []);
+  useEffect(() => { if (!signedIn) importSheet.close(); }, [signedIn]);
+  return open && signedIn ? <ThunderbirdImportSheet onClose={importSheet.close} /> : null;
 }
 
 export function ThunderbirdImportSheet({ onClose }: { onClose: () => void }) {
@@ -96,8 +101,10 @@ export function ThunderbirdImportSheet({ onClose }: { onClose: () => void }) {
   const cancel = async () => { try { setStatus(await thunderbird.status(true)); } catch { setError('Could not cancel. Reopen this sheet to check the current import.'); } };
   const progress = status?.total_bytes ? Math.min(100, status.bytes / status.total_bytes * 100) : 0;
   const finished = status && !['idle', 'running', 'cancelling'].includes(status.state);
+  const allVisible = visibleFolders.length > 0 && visibleFolders.every(folder => selected.includes(folder.id));
+  const heading = !status ? '' : running ? status.state === 'cancelling' ? 'Cancelling…' : 'Importing your mail' : ({ completed: 'Import complete', cancelled: 'Import cancelled', interrupted: 'Previous import interrupted' } as Record<string, string>)[status.state] ?? 'Import finished with errors';
 
-  return <div className="thunderbird-backdrop" onKeyDown={event => {
+  return <div ref={dialog} tabIndex={-1} className="rm-shell thunderbird-sheet" role="dialog" aria-modal="true" aria-label="Import from Thunderbird" data-testid="thunderbird-sheet" onKeyDown={event => {
     if (event.key === 'Escape') { event.stopPropagation(); onClose(); }
     if (event.key === 'Tab') {
       const focusable = dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled), select:not(:disabled), input:not(:disabled), summary');
@@ -106,26 +113,40 @@ export function ThunderbirdImportSheet({ onClose }: { onClose: () => void }) {
       if (!event.shiftKey && document.activeElement === focusable[focusable.length - 1]) { event.preventDefault(); focusable[0].focus(); }
     }
   }}>
-    <div ref={dialog} tabIndex={-1} className="thunderbird-sheet" role="dialog" aria-modal="true" aria-labelledby="thunderbird-title" data-testid="thunderbird-sheet">
-      <header><div><h1 id="thunderbird-title">Import from Thunderbird</h1><p>Copy your history into REST Mail. Your original files stay untouched.</p></div><button className="thunderbird-close" aria-label="Close import sheet" onClick={onClose}>×</button></header>
-      <div className="thunderbird-content">
-        <div className={`thunderbird-notice ${catalog?.running ? 'thunderbird-warning' : ''}`} role={catalog?.running ? 'alert' : 'note'}><strong>{catalog?.running ? 'Thunderbird is running.' : 'Before you begin'}</strong> Quit Thunderbird before importing: active mailbox files may be mid-write. IMAP caches contain only mail downloaded for offline use.</div>
-        {error && <p role="alert" className="thunderbird-error">{error}</p>}
-        {catalog?.problem && <p role="alert">{catalog.problem}</p>}
-        {!catalog && !error && <p role="status">Finding Thunderbird profiles…</p>}
-        {catalog && !catalog.profiles.length && <p>No Thunderbird profiles found. Open Thunderbird on this computer and download your mail for offline use first.</p>}
-        <fieldset disabled={running || busy} className={`thunderbird-selection ${running ? 'thunderbird-selection-compact' : ''}`}>
-          <div className="thunderbird-selectors"><label>Thunderbird profile<select data-testid="thunderbird-profile" value={profileID} onChange={event => { setProfileID(event.target.value); setSelected([]); }}><option value="" disabled>Select a profile</option>{catalog?.profiles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label>Destination REST Mail account<select data-ui-sensitive data-testid="thunderbird-destination" value={accountID} onChange={event => setAccountID(Number(event.target.value))}>{!accounts.length && <option value={0}>Sign in to a REST Mail server</option>}{accounts.map(account => <option key={account.id} value={account.id}>{account.address}</option>)}</select></label></div>
-          <div className="thunderbird-folder-heading"><strong>Choose folders</strong><span>{catalog?.scanning ? 'Counting messages…' : `${folders.length} folders detected`}</span><button onClick={() => toggle(visibleFolders.map(folder => folder.id))} disabled={!visibleFolders.length}>{visibleFolders.length > 0 && visibleFolders.every(folder => selected.includes(folder.id)) ? 'Deselect all' : filter ? 'Select matching' : 'Select all'}</button></div>
-          <input className="thunderbird-filter" data-testid="thunderbird-filter" aria-label="Find Thunderbird folders" placeholder="Find a folder…" value={filter} onChange={event => setFilter(event.target.value)} />
-          <div className="thunderbird-folders">{groups.map(account => {
-            const accountFolders = visibleFolders.filter(folder => folder.account === account);
-            return <details open key={account} className="thunderbird-account"><summary>{account}<span>{formatImportBytes(accountFolders.reduce((sum, folder) => sum + folder.bytes, 0))}</span></summary><label className="thunderbird-account-check"><input type="checkbox" aria-label={`Select all ${account}`} checked={accountFolders.every(folder => selected.includes(folder.id))} onChange={() => toggle(accountFolders.map(folder => folder.id))} />All folders in this account</label>{accountFolders.map(folder => <label className="thunderbird-folder" key={folder.id} style={{ paddingLeft: 16 + (folder.name.split('/').length - 1) * 12 }}><input data-testid={`thunderbird-folder-${folder.id}`} type="checkbox" checked={selected.includes(folder.id)} onChange={() => toggle([folder.id])} /><span title={folder.problem ?? `${folder.name} → ${folder.destination}`}>{folder.name}<small>→ {folder.destination}{folder.problem ? ' · count unavailable' : ''}</small></span><span className="thunderbird-folder-count">{folder.messages < 0 ? '…' : folder.messages.toLocaleString()}<small>{formatImportBytes(folder.bytes)}</small></span></label>)}</details>;
-          })}</div>
-        </fieldset>
-        {(running || finished) && status && <section className="thunderbird-progress" aria-live="polite" data-testid="thunderbird-progress"><div className="thunderbird-progress-heading"><strong>{running ? status.state === 'cancelling' ? 'Cancelling…' : 'Importing your mail' : status.state === 'completed' ? 'Import complete' : status.state === 'cancelled' ? 'Import cancelled' : status.state === 'interrupted' ? 'Previous import interrupted' : 'Import finished with errors'}</strong><span>{Math.round(progress)}%</span></div><progress aria-label="Import byte progress" max={100} value={progress} /><div className="thunderbird-progress-detail"><span>{status.messages.toLocaleString()}{status.total_messages ? ` / ${status.total_messages.toLocaleString()}` : ''} messages · {status.folder}</span><span>{formatImportBytes(status.bytes)} / {formatImportBytes(status.total_bytes)}</span></div><div className="thunderbird-summary"><span><strong>{status.imported}</strong> imported</span><span><strong>{status.duplicates}</strong> duplicates skipped</span><span><strong>{status.failed}</strong> failed</span>{status.expunged > 0 && <span>{status.expunged} expunged skipped</span>}</div>{status.failures.length > 0 && <details><summary>Failure reasons ({status.failed})</summary><ul>{status.failures.map((failure, index) => <li key={index}>{failure.folder}{failure.message ? ` · message ${failure.message}` : ''}: {failure.reason}</li>)}</ul></details>}<p>Progress is saved locally. Run the same selection again to resume; existing copies are skipped by the server.</p></section>}
-      </div>
-      <footer><div><strong>{selected.length} {selected.length === 1 ? 'folder' : 'folders'} selected</strong><span>{countingSelection ? 'Counting…' : `${totalMessages.toLocaleString()} messages`} · {formatImportBytes(totalBytes)}</span></div><div className="thunderbird-actions"><button onClick={onClose}>{running ? 'Run in background' : 'Close'}</button>{running ? <button className="thunderbird-primary" data-testid="thunderbird-cancel" onClick={() => void cancel()} disabled={status?.state === 'cancelling'}>Cancel import</button> : <button className="thunderbird-primary" data-testid="thunderbird-start" disabled={busy || !selected.length || !accountID} onClick={() => void begin()}>{busy ? 'Starting…' : finished ? 'Import again' : 'Import selected folders'}</button>}</div></footer>
-    </div>
+    <SettingsNav active="import" backTestId="thunderbird-close" onLeave={onClose} />
+    <main className="rm-page rm-import">
+      <h1>Import mail</h1><p className="rm-import-lead">Pick the Thunderbird folders to copy.</p>
+      {error && <p role="alert" className="rm-error">{error}</p>}
+      {catalog?.problem && <p role="alert" className="rm-error">{catalog.problem}</p>}
+      {!catalog && !error && <p role="status">Looking for Thunderbird profiles…</p>}
+      {catalog && !catalog.profiles.length && <p>No Thunderbird profile on this computer. Open Thunderbird here and download your mail for offline use first.</p>}
+      {(running || finished) && status && <section className="rm-import-progress" aria-live="polite" data-testid="thunderbird-progress">
+        <div><h2>{heading}</h2><b>{Math.round(progress)}%</b></div>
+        <progress aria-label="Import byte progress" max={100} value={progress} />
+        <div><span>{status.messages.toLocaleString()}{status.total_messages ? ` of ${status.total_messages.toLocaleString()}` : ''} messages{status.folder ? `, in ${status.folder}` : ''}</span><span>{formatImportBytes(status.bytes)} of {formatImportBytes(status.total_bytes)}</span></div>
+        <ul><li><b>{status.imported.toLocaleString()}</b> imported</li><li><b>{status.duplicates.toLocaleString()}</b> already there</li><li><b>{status.failed.toLocaleString()}</b> failed</li>{status.expunged > 0 && <li>{status.expunged.toLocaleString()} deleted skipped</li>}</ul>
+        {status.failures.length > 0 && <details><summary>Why {status.failed} failed</summary><ul>{status.failures.map((failure, index) => <li key={index}>{failure.folder}{failure.message ? `, message ${failure.message}` : ''}: {failure.reason}</li>)}</ul></details>}
+        <p>To carry on later, import the same folders again. Mail that is already there is skipped.</p>
+      </section>}
+      {catalog && catalog.profiles.length > 0 && <fieldset disabled={running || busy} hidden={running}>
+        <div className="rm-import-tools"><Field label="Thunderbird profile"><select className="rm-select" data-testid="thunderbird-profile" value={profileID} onChange={event => { setProfileID(event.target.value); setSelected([]); }}><option value="" disabled>Pick a profile</option>{catalog.profiles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+          <Field label="Find a folder"><input className="rm-input" data-testid="thunderbird-filter" aria-label="Find Thunderbird folders" value={filter} onChange={event => setFilter(event.target.value)} /></Field>
+          <button className="rm-chip-button" onClick={() => toggle(visibleFolders.map(folder => folder.id))} disabled={!visibleFolders.length}>{allVisible ? 'Pick none' : filter ? 'Pick matching' : 'Pick all'}</button></div>
+        {groups.map(account => {
+          const accountFolders = visibleFolders.filter(folder => folder.account === account);
+          const whole = accountFolders.every(folder => selected.includes(folder.id));
+          return <section key={account} className="rm-import-group"><div><h2>{account}</h2><button className="rm-link" aria-label={whole ? `Pick none of ${account}` : `Pick all of ${account}`} onClick={() => toggle(accountFolders.map(folder => folder.id))}>{whole ? 'Pick none' : 'Pick all'}</button></div>
+            {accountFolders.map(folder => <label key={folder.id} data-on={selected.includes(folder.id)} title={folder.problem}><input data-testid={`thunderbird-folder-${folder.id}`} type="checkbox" checked={selected.includes(folder.id)} onChange={() => toggle([folder.id])} /><span><b>{folder.name}</b>{folder.destination.toLowerCase() !== folder.name.toLowerCase() && <small>→ {folder.destination}</small>}</span><em>{folder.problem ? 'could not count' : folder.messages < 0 ? 'counting…' : `${folder.messages.toLocaleString()} ${folder.messages === 1 ? 'message' : 'messages'}`}</em><em>{formatImportBytes(folder.bytes)}</em></label>)}
+          </section>;
+        })}
+      </fieldset>}
+    </main>
+    <TallBrace flip />
+    <aside className="rm-import-total" aria-label="Import">
+      <p className="rm-import-count" data-testid="thunderbird-total"><b>{countingSelection ? '…' : totalMessages.toLocaleString()}</b><span>{totalMessages === 1 && !countingSelection ? 'message' : 'messages'}, {formatImportBytes(totalBytes)}</span></p>
+      <Field label="Copy into"><select className="rm-select" data-ui-sensitive data-testid="thunderbird-destination" disabled={running || busy} value={accountID} onChange={event => setAccountID(Number(event.target.value))}>{!accounts.length && <option value={0}>Sign in to a REST Mail server</option>}{accounts.map(account => <option key={account.id} value={account.id}>{account.address}</option>)}</select></Field>
+      {running ? <button className="rm-button rm-solid" data-testid="thunderbird-cancel" onClick={() => void cancel()} disabled={status?.state === 'cancelling'}>Cancel import</button> : <button className="rm-button rm-solid" data-testid="thunderbird-start" disabled={busy || !selected.length || !accountID} onClick={() => void begin()}>{busy ? 'Starting…' : finished ? 'Import again' : !selected.length ? 'Pick a folder' : `Import ${selected.length} ${selected.length === 1 ? 'folder' : 'folders'}`}</button>}
+      {running ? <p className="rm-import-note">You can go back to mail. The import keeps going.</p> : <p className="rm-import-note" role={catalog?.running ? 'alert' : 'note'}><b>{catalog?.running ? 'Thunderbird is running.' : 'Quit Thunderbird first.'}</b>{catalog?.running ? ' Quit it first.' : ''} Your Thunderbird mail is never changed. Only mail stored on this computer can be copied.</p>}
+    </aside>
   </div>;
 }

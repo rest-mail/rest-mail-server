@@ -6,12 +6,13 @@ import type { SSEEvent } from '@webmail/lib/mailStream';
 import type { RuntimeEvents } from './session';
 import { toast } from 'sonner';
 import { tabs, type HeldAttachment } from './tabs';
-import { layoutPreferences } from './layout';
+import { layoutPreferences, mailLayouts } from './layout';
 import { createMailNotificationBatch } from './notifications';
 import { appearanceSettings } from './appearance/engine';
 import { mailtoCompose, type Mailto } from './mailto';
 
-const invoke = <Result,>(method: string, ...args: unknown[]) => Call.ByName(`main.Native.${method}`, ...args) as Promise<Result>;
+// The browser mock has no native side: its calls never settle.
+const invoke = <Result,>(method: string, ...args: unknown[]) => import.meta.env.DESKTOP_MOCK ? new Promise<Result>(() => {}) : Call.ByName(`main.Native.${method}`, ...args) as Promise<Result>;
 const report = (error: unknown) => toast.error(error instanceof Error ? error.message : 'Native action failed');
 
 export const native = {
@@ -68,7 +69,8 @@ export function runNativeCommand(action: string, windowName = 'main') {
   const mail = useMailStore.getState();
   if (action === 'new-message') { native.openCompose(); return; }
   if (windowName !== 'main') return;
-  if (action === 'view.layout.columns' || action === 'view.layout.stacked') { layoutPreferences.select(action === 'view.layout.columns' ? 'columns' : 'stacked'); return; }
+  const layout = mailLayouts.find(name => action === `view.layout.${name}`);
+  if (layout) { layoutPreferences.select(layout); return; }
   if (action === 'view.pane.folders') { layoutPreferences.toggleFolders(); return; }
   if (action === 'view.pane.reader') { layoutPreferences.toggleReader(); return; }
   if (action === 'import-thunderbird') { window.dispatchEvent(new Event('desktop:import-thunderbird')); return; }
@@ -118,12 +120,14 @@ export function installNative(events: RuntimeEvents, windowName: string) {
     if (signedIn && !permissionRequested) {
       permissionRequested = true;
       const requestedGeneration = ++generation;
-      void invoke<boolean>('RequestNotificationPermission').then(allowed => {
+      const answered = (allowed: boolean) => {
         if (disposed || generation !== requestedGeneration) return;
         permissionAllowed = allowed;
         permissionReady = true;
         sync();
-      }).catch(report);
+      };
+      // The system reports "not allowed" as an error. It is an answer, not a fault.
+      void invoke<boolean>('RequestNotificationPermission').then(answered, () => answered(false)).catch(report);
     }
     if (!signedIn) {
       if (permissionRequested) generation++;

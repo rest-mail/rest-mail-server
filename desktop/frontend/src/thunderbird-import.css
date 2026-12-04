@@ -1,51 +1,50 @@
-.thunderbird-backdrop { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: 22px; background: var(--background); }
-.thunderbird-sheet { width: min(760px, 100%); max-height: calc(100dvh - 44px); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 18px; background: var(--card); color: var(--foreground); box-shadow: 0 24px 80px #0004; outline: none; }
-.thunderbird-sheet header { display: flex; align-items: flex-start; justify-content: space-between; padding: 22px 26px 18px; border-bottom: 1px solid var(--border); }
-.thunderbird-sheet h1 { font-family: var(--theme-display, var(--desktop-font)); font-size: 23px; font-weight: 600; letter-spacing: -.035em; margin: 0 0 6px; }
-.thunderbird-sheet header p, .thunderbird-progress p { color: var(--muted-foreground); font-size: 12px; margin: 0; }
-.thunderbird-sheet button { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; font-size: 12px; cursor: pointer; background: var(--secondary); color: var(--foreground); }
-.thunderbird-sheet button:hover { filter: brightness(1.08); }
-.thunderbird-sheet button:disabled { opacity: .45; cursor: default; }
-.thunderbird-sheet .thunderbird-close { font-size: 22px; line-height: 22px; padding: 0 5px; background: transparent; border: none; }
-.thunderbird-content { min-height: 0; overflow-y: auto; padding: 18px 26px; }
-.thunderbird-notice { background: var(--secondary); border: 1px solid var(--border); border-radius: 9px; padding: 11px 13px; font-size: 12px; line-height: 1.6; color: var(--muted-foreground); margin-bottom: 16px; }
-.thunderbird-notice strong { color: var(--foreground); margin-right: 5px; }
-.thunderbird-warning { border-color: var(--primary); }
-.thunderbird-error { font-size: 12px; color: var(--destructive); }
-.thunderbird-selection { border: none; padding: 0; margin: 0; min-width: 0; }
-.thunderbird-selection-compact .thunderbird-folders, .thunderbird-selection-compact .thunderbird-folder-heading, .thunderbird-selection-compact .thunderbird-filter { display: none; }
-.thunderbird-filter { width: 100%; border: 1px solid var(--border); background: var(--background); color: var(--foreground); border-radius: 7px; padding: 7px 10px; margin: 0 0 8px; font-size: 12px; }
-.thunderbird-selectors { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-.thunderbird-selectors label { font-size: 11px; color: var(--muted-foreground); }
-.thunderbird-selectors select { width: 100%; border: 1px solid var(--border); background: var(--background); color: var(--foreground); border-radius: 7px; padding: 8px; margin-top: 6px; font-size: 12px; }
-.thunderbird-folder-heading { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; font-size: 12px; }
-.thunderbird-folder-heading span { color: var(--muted-foreground); font-size: 11px; }
-.thunderbird-folder-heading button { margin-left: auto; padding: 4px 8px; font-size: 11px; }
-.thunderbird-folders { max-height: 225px; overflow-y: auto; border: 1px solid var(--border); border-radius: 9px; }
-.thunderbird-account summary { display: flex; justify-content: space-between; padding: 9px 12px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--secondary); }
-.thunderbird-account summary span { font-size: 11px; color: var(--muted-foreground); font-weight: 400; }
-.thunderbird-account-check { display: flex; gap: 9px; align-items: center; padding: 8px 16px; font-size: 11px; color: var(--muted-foreground); }
-.thunderbird-folder { display: flex; align-items: center; gap: 9px; padding: 7px 12px; font-size: 12px; cursor: pointer; }
-.thunderbird-folder:hover { background: var(--secondary); }
-.thunderbird-folder > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.thunderbird-sheet input[type=checkbox] { accent-color: var(--primary); flex-shrink: 0; }
-.thunderbird-folder small { display: block; font-size: 10px; color: var(--muted-foreground); margin-top: 2px; }
-.thunderbird-folder-count { margin-left: auto; flex-shrink: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.thunderbird-progress { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 18px; font-size: 12px; }
-.thunderbird-progress-heading, .thunderbird-progress-detail { display: flex; justify-content: space-between; gap: 8px; }
-.thunderbird-progress-detail { color: var(--muted-foreground); font-size: 10px; }
-.thunderbird-progress progress { width: 100%; height: 7px; margin: 10px 0 5px; accent-color: var(--primary); }
-.thunderbird-progress progress { appearance: none; border: 0; border-radius: 5px; overflow: hidden; background: var(--secondary); }
-.thunderbird-progress progress::-webkit-progress-bar { background: var(--secondary); }
-.thunderbird-progress progress::-webkit-progress-value { background: var(--primary); }
-.thunderbird-progress progress::-moz-progress-bar { background: var(--primary); }
-.thunderbird-summary { display: flex; flex-wrap: wrap; gap: 14px; margin: 13px 0; color: var(--muted-foreground); font-size: 11px; }
-.thunderbird-summary strong { color: var(--foreground); }
-.thunderbird-progress details { margin-bottom: 10px; }
-.thunderbird-progress li { margin-top: 5px; }
-.thunderbird-sheet footer { border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; padding: 16px 26px; background: var(--background); }
-.thunderbird-sheet footer > div:first-child { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
-.thunderbird-sheet footer span { font-size: 11px; color: var(--muted-foreground); }
-.thunderbird-actions { display: flex; gap: 8px; align-items: center; }
-.thunderbird-sheet .thunderbird-primary { background: var(--primary); color: var(--primary-foreground); border-color: transparent; font-weight: 600; }
-@media(max-width: 600px) { .thunderbird-backdrop { padding: 10px; } .thunderbird-selectors { grid-template-columns: 1fr; gap: 10px; } .thunderbird-sheet footer { flex-direction: column; } .thunderbird-sheet header, .thunderbird-content, .thunderbird-sheet footer { padding-left: 16px; padding-right: 16px; } }
+/* Import mail: folders on the left, what they add up to on the right. */
+.thunderbird-sheet { position: fixed; inset: 0; z-index: 150; outline: none; background: var(--d-paper); }
+.rm-shell .rm-import { flex: 1; min-width: 0; padding: 44px 12px 40px 48px; overflow: auto; }
+.rm-import h1 { margin-bottom: 4px; }
+.rm-import-lead { margin-bottom: 20px; font-size: calc(16px * var(--d-us)); color: var(--d-muted); }
+.rm-import fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.rm-import-tools { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; margin-bottom: 22px; }
+.rm-page .rm-import-tools .rm-chip-button { height: 46px; }
+.rm-import-group { margin-bottom: 18px; }
+.rm-import-group > div { display: flex; align-items: baseline; padding: 0 14px 6px; color: var(--d-muted); }
+.rm-import-group h2 { flex: 1; min-width: 0; font: 400 calc(14px * var(--d-us))/1.6 var(--d-fu); overflow-wrap: anywhere; }
+.rm-import-group .rm-link { font-size: calc(14px * var(--d-us)); opacity: 0; }
+.rm-import-group:hover .rm-link, .rm-import-group .rm-link:focus-visible { opacity: 1; }
+.rm-import-group label { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 90px; align-items: center; min-height: 48px; padding: 6px 14px; border-radius: var(--d-r10); cursor: pointer; }
+.rm-import-group label:hover { background: var(--d-soft); }
+.rm-import-group label[data-on='true'] { background: var(--d-hi); }
+.rm-import-group label[data-on='true'] + label[data-on='true'] { border-top-left-radius: 0; border-top-right-radius: 0; }
+.rm-import-group label[data-on='true']:has(+ label[data-on='true']) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.rm-import-group input { width: 18px; height: 18px; accent-color: var(--d-solid); }
+.rm-import-group b { font-weight: 400; font-size: calc(16px * var(--d-us)); overflow-wrap: anywhere; }
+.rm-import-group label[data-on='true'] b { font-weight: 600; }
+.rm-import-group small { margin-left: 10px; font-size: calc(13px * var(--d-us)); color: var(--d-muted); }
+.rm-import-group em { font-style: normal; text-align: right; color: var(--d-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rm-import-group em:last-child { color: var(--d-ink); }
+.rm-import-group label[data-on='true'] :is(small, em:not(:last-child)) { color: var(--d-mutedhi); }
+.thunderbird-sheet > .rm-tall-brace { flex: none; margin: 120px 0; }
+.rm-import-total { flex: none; display: flex; flex-direction: column; justify-content: center; width: 330px; padding: 0 44px 0 16px; overflow: auto; }
+.rm-import-count { margin-bottom: 24px; }
+.rm-import-count :is(b, span) { display: block; }
+.rm-import-count b { font: var(--d-dw) calc(46px * var(--d-ds))/1.1 var(--d-fd); font-variant-numeric: tabular-nums; }
+.rm-import-count span { font-size: calc(18px * var(--d-us)); line-height: 1.45; }
+.rm-import-total .rm-select { --field: var(--d-soft); width: 100%; height: 48px; padding: 0 36px 0 14px; border-radius: var(--d-r10); background-color: var(--d-soft); color: var(--d-ink); text-overflow: ellipsis; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(-45deg, transparent 50%, currentColor 50%); background-size: 6px 6px; background-position: right 20px center, right 14px center; background-repeat: no-repeat; }
+.rm-shell .rm-import-total .rm-button { height: 54px; margin-top: 20px; border-radius: var(--d-r12); background: var(--d-solid); color: var(--d-solidink); font-size: calc(16px * var(--d-us)); font-weight: 600; }
+.rm-import-note { margin-top: 24px; padding: 14px 16px; border-radius: var(--d-r12); background: var(--d-hi); }
+.rm-import-note b { font-weight: 600; }
+.rm-import-progress { margin-bottom: 26px; padding: 22px 24px; border-radius: var(--d-r16); background: var(--d-soft); }
+.rm-import-progress > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; color: var(--d-muted); font-variant-numeric: tabular-nums; }
+.rm-import-progress > div:first-child { color: var(--d-ink); }
+.rm-import-progress h2 { font-size: calc(21px * var(--d-ds)); line-height: 1.3; }
+.rm-import-progress > div b { font: var(--d-dw) calc(21px * var(--d-ds))/1.3 var(--d-fd); }
+.rm-import-progress progress { display: block; appearance: none; width: 100%; height: 12px; margin: 12px 0 10px; border: 0; border-radius: min(6px, var(--d-r6)); overflow: hidden; background: var(--d-track); }
+.rm-import-progress progress::-webkit-progress-bar { background: var(--d-track); }
+.rm-import-progress progress::-webkit-progress-value { background: var(--d-brace); }
+.rm-import-progress > ul { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 14px 0; color: var(--d-muted); }
+.rm-import-progress ul b { font-weight: 600; color: var(--d-ink); }
+.rm-import-progress summary { cursor: pointer; font-weight: 600; }
+.rm-import-progress details { margin-bottom: 14px; }
+.rm-import-progress details li { margin-top: 6px; color: var(--d-muted); }
+.rm-import-progress p { color: var(--d-muted); }
+@media (max-width: 1100px) { .rm-import-tools { grid-template-columns: 1fr 1fr; } .rm-import-tools .rm-chip-button { justify-self: start; } .rm-import-total { width: 260px; padding-right: 24px; } .thunderbird-sheet .rm-settings-nav { width: 200px; } .rm-shell .rm-import { padding-left: 28px; } }

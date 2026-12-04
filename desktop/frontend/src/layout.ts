@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { useMailStore } from '@webmail/stores/mailStore';
 
-export type MailLayout = 'columns' | 'stacked';
+export const mailLayouts = ['columns', 'stacked', 'turns', 'night'] as const;
+export type MailLayout = typeof mailLayouts[number];
+export const layoutNames: Record<MailLayout, string> = { columns: 'Three columns', stacked: 'List above reader', turns: 'Turns', night: 'Night desk' };
 export interface LayoutPreferences {
   layout: MailLayout;
   folders: boolean;
@@ -18,7 +20,7 @@ const listeners = new Set<() => void>();
 export function normalizeLayout(value: unknown): LayoutPreferences {
   const saved = value && typeof value === 'object' ? value as Partial<LayoutPreferences> : {};
   return {
-    layout: saved.layout === 'stacked' ? 'stacked' : 'columns',
+    layout: mailLayouts.includes(saved.layout as MailLayout) ? saved.layout as MailLayout : 'columns',
     folders: typeof saved.folders === 'boolean' ? saved.folders : true,
     reader: typeof saved.reader === 'boolean' ? saved.reader : true,
     columnsWidth: typeof saved.columnsWidth === 'number' && Number.isFinite(saved.columnsWidth) ? Math.max(260, Math.min(600, saved.columnsWidth)) : defaults.columnsWidth,
@@ -50,7 +52,7 @@ export const layoutPreferences = {
     if (state.reader) useMailStore.setState({ selectedMessageId: null, selectedMessage: null });
     update({ reader: !state.reader });
   },
-  resize: (size: number) => update(state.layout === 'columns' ? { columnsWidth: Math.round(size) } : { stackedHeight: Math.round(size) }),
+  resize: (size: number) => update(state.layout === 'stacked' ? { stackedHeight: Math.round(size) } : { columnsWidth: Math.round(size) }),
 };
 
 export function useLayoutPreferences() { return useSyncExternalStore(layoutPreferences.subscribe, layoutPreferences.get); }

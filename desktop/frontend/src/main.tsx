@@ -5,8 +5,9 @@ import { createDesktopTransport } from './transport';
 import { openNativeMailStream } from './mailStream';
 import { prepareScreenshotDocument, registerUIBridge } from './bridge';
 import './desktop.css';
-import { appearance, appearanceSettings } from './appearance/engine';
+import { appearance } from './appearance/engine';
 import { localMail } from './localMail';
+import { importSheet } from './importSheet';
 
 async function launch() {
   appearance.init();
@@ -18,7 +19,7 @@ async function launch() {
   let serverHost = '';
   configureMailPlatform({
     desktop: true, fetch: transport, streamURL: mock?.streamURL,
-    importThunderbird: () => window.dispatchEvent(new Event('desktop:import-thunderbird')),
+    importThunderbird: importSheet.open,
     openStream: mock ? undefined : openNativeMailStream,
     serverHost: () => serverHost,
     restoreSession: async () => {
@@ -37,13 +38,15 @@ async function launch() {
       await nativeFiles.save(filename, btoa(binary));
     },
   });
-  const [{ useAuthStore }, { useUIStore }, { useMailStore }, { default: App }] = await Promise.all([
-    import('@webmail/stores/authStore'), import('@webmail/stores/uiStore'), import('@webmail/stores/mailStore'), import('./App'),
+  const [{ useAuthStore }, { useMailStore }, { default: App }] = await Promise.all([
+    import('@webmail/stores/authStore'), import('@webmail/stores/mailStore'), import('./App'),
   ]);
   const { native, installNative, registerMessageAction, handleNativeMailEvent } = await import('./native');
   const { tabs } = await import('./tabs');
-  if (!mock) {
-    const { mailPlatform } = await import('@webmail/platform');
+  const { currentRoute, goTo } = await import('./screens/routes');
+  const { mailPlatform } = await import('@webmail/platform');
+  if (mock) configureMailPlatform({ ...mailPlatform(), openCompose: native.openCompose });
+  else {
     configureMailPlatform({ ...mailPlatform(), mailboxActive: () => document.hasFocus() && tabs.get().active === 'mail', openCompose: native.openCompose, registerMessageAction, nativeNotifications: true, onMailEvent: handleNativeMailEvent });
     installNative(events, windowName);
   }
@@ -57,18 +60,12 @@ async function launch() {
   registerUIBridge(events, {
     windowName,
     tabs: tabs.list,
-    route: () => appearanceSettings.get() ? '/settings/appearance' : !useAuthStore.getState().isAuthenticated ? '/signin' : useAuthStore.getState().setupRequired.length ? `/setup/${useAuthStore.getState().setupRequired[0]}` : tabs.get().active !== 'mail' ? `/compose/${tabs.get().active}` : `/${useUIStore.getState().view}`,
+    route: () => !useAuthStore.getState().isAuthenticated ? '/signin' : useAuthStore.getState().setupRequired.length ? `/setup/${useAuthStore.getState().setupRequired[0]}` : tabs.get().active !== 'mail' ? `/compose/${tabs.get().active}` : currentRoute(),
     navigate: async route => {
-      if (route === '/settings' || route === '/settings/appearance') { appearanceSettings.open(); return; }
-      appearanceSettings.close();
       if (route === '/signin') { await binding.SignOut(); return; }
       if (!useAuthStore.getState().isAuthenticated) throw new Error('Sign in first');
       if (route !== '/compose') tabs.select('mail');
-      if (route === '/compose') useUIStore.getState().startCompose();
-      else if (route === '/mail' || route === '/') useUIStore.getState().setView('mail');
-      else if (route.startsWith('/folder/')) { useUIStore.getState().setView('mail'); await useMailStore.getState().selectFolder(decodeURIComponent(route.slice(8))); }
-      else if (route.startsWith('/message/')) { useUIStore.getState().setView('mail'); await useMailStore.getState().selectMessage(Number(route.slice(9))); }
-      else throw new Error('Unknown route');
+      await goTo(route);
     },
     screenshot: async () => {
       const { default: html2canvas } = await import('html2canvas-pro');
