@@ -66,7 +66,7 @@ export function LocalMailStatus() {
   const offline = status.offline || answer?.offline;
   const source = answer?.source === 'local+server' ? 'Local index + server' : 'Local index';
   return <aside className="desktop-local-status" data-offline={offline ? true : undefined} aria-label="Local mail index" data-testid="local-mail-status">
-    <span role="status">{offline ? 'Offline. Showing saved mail.' : <>{query ? source : 'Local mail'} · {status.bodies.toLocaleString()}/{status.messages.toLocaleString()} messages cached{!status.complete && ' · indexing'}</>}</span>
+    <span role="status">{offline ? 'Offline. Showing saved mail.' : query ? source : status.complete ? `${status.bodies.toLocaleString()} of ${status.messages.toLocaleString()} saved here` : `Saving ${status.bodies.toLocaleString()} of ${status.messages.toLocaleString()}`}</span>
   </aside>;
 }
 

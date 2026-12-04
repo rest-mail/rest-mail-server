@@ -13,6 +13,7 @@
 .rm-error { color: var(--d-danger); font-weight: 500; }
 div.rm-error { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-top: 14px; }
 .rm-empty > div.rm-error { margin-top: 0; }
+.rm-empty > div.rm-error .rm-chip-button { height: 36px; padding: 0 14px; border-radius: var(--d-r10); background-color: var(--d-chip); color: var(--d-ink); font-weight: 600; }
 .rm-lock-failed { margin-bottom: 34px; }
 
 /* Controls */
