@@ -3,7 +3,9 @@ import type { SessionBinding, SessionStatus, RuntimeEvents } from '../src/sessio
 export const streamURL = (url: string) => `/__desktop_mock${url}`;
 export const mockFetch: typeof fetch = (input, options) => fetch(streamURL(String(input)), options);
 
-let status: SessionStatus = { SignedIn: false, Server: '', Email: '' };
+// The fixture starts signed in. `?out` starts signed out, and `?setup=two_factor` starts at that setup step.
+const start = new URLSearchParams(location.search);
+let status: SessionStatus = start.has('out') ? { SignedIn: false, Server: '', Email: '' } : { SignedIn: true, Server: 'https://mail.oakyard.example', Email: 'sam@oakyard.example', SetupRequired: start.get('setup')?.split(',') as SessionStatus['SetupRequired'] };
 const listeners = new Map<string, Set<(data: unknown) => void>>();
 export const events: RuntimeEvents = {
   on(name, handler) {
@@ -25,7 +27,7 @@ export const session: SessionBinding = {
     status.SignedIn = true; events.emit('session:changed', status);
   },
   async ChangePassword() { return { NeedsTOTP: false, SetupRequired: status.SetupRequired }; },
-  async EnrollTwoFactor() { throw new Error('Authenticator enrollment requires a real test server'); },
+  async EnrollTwoFactor() { return { Secret: 'JBSWY3DPEHPK3PXP', OTPAuthURL: 'otpauth://totp/REST%20Mail:sam@oakyard.example?secret=JBSWY3DPEHPK3PXP&issuer=REST%20Mail', RecoveryCodes: ['4F2K-9QXM', '7TBD-1LWR', 'C8ZN-5HJP', '2VYE-6SAG', '9MKU-3RDT', 'X1PB-8FQC', 'L5WJ-4NZH', 'G7ST-2EYV'] }; },
   async ConfirmTwoFactor() { throw new Error('Authenticator enrollment requires a real test server'); },
   async SignOut() { status = { SignedIn: false, Server: '', Email: '' }; events.emit('session:changed', status); },
   async Status() { return status; },

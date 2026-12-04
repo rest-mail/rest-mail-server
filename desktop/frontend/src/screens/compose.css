@@ -1,0 +1,82 @@
+/* Writing a message: the fields and the body between two tall braces. */
+.rm-compose { --page-gap: 36px; display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 720px) 44px minmax(0, 1fr); gap: 0 22px; height: 100%; min-height: 0; padding: 30px 12px var(--page-gap); overflow: hidden; background: var(--d-paper); color: var(--d-ink); }
+.rm-compose > .rm-tall-brace:first-child { grid-column: 2; }
+.rm-compose > .rm-tall-brace:last-child { grid-column: 4; }
+.rm-compose .desktop-compose { grid-column: 3; min-width: 0; min-height: 0; padding: 8px 0 4px; background: none; font-size: calc(15px * var(--d-us)); }
+.desktop-compose > [data-slot='separator'], .desktop-compose .compose-head { display: none; }
+.desktop-compose > div { padding-left: 0; padding-right: 0; border: 0; background: none; }
+.desktop-compose .compose-fields { padding: 0; }
+.desktop-compose .compose-fields > * { margin: 0; }
+.desktop-compose .compose-from-row[data-only='true'], .desktop-compose[data-copies='false'] .compose-copy-row { display: none; }
+.desktop-compose :is(.compose-from-row, .compose-row) { min-height: 48px; gap: 10px; }
+.desktop-compose :is(.compose-from-row, .compose-row, .compose-event) label { flex: none; width: 56px; text-align: left; font-size: calc(15px * var(--d-us)); font-weight: 400; color: var(--d-muted); }
+.desktop-compose select { --field: var(--d-soft); height: 38px; padding: 0 12px; border: 0; border-radius: var(--d-r10); background: var(--d-soft); color: var(--d-ink); font-size: calc(15px * var(--d-us)); }
+.desktop-compose .compose-row > .relative > div:first-child { gap: 6px; min-height: 40px; padding: 2px 0; border: 0; border-radius: 0; box-shadow: none; background: none; font-size: calc(15px * var(--d-us)); }
+.desktop-compose .compose-row > .relative > div:first-child > span { height: 34px; padding: 0 6px 0 12px; border-radius: var(--d-r10); background: var(--d-chip); color: var(--d-ink); font-size: calc(15px * var(--d-us)); font-weight: 500; max-width: 300px; }
+.desktop-compose .compose-row > .relative > div:first-child > span button { width: 22px; height: 22px; margin: 0; border-radius: var(--d-r6); font-size: 12px; color: var(--d-ink); }
+.desktop-compose .compose-row > .relative > div:first-child > span button:hover { background: var(--d-track); }
+.desktop-compose .compose-row input { height: 40px; font-size: calc(15px * var(--d-us)); color: var(--d-ink); }
+.desktop-compose .compose-row:focus-within > label { color: var(--d-ink); font-weight: 600; }
+.desktop-compose input::placeholder { color: var(--d-muted); opacity: 1; }
+/* The suggestions under an address field. */
+.desktop-compose .compose-row > .relative > .absolute { z-index: 20; max-height: 260px; margin-top: 4px; padding: 6px; border: 0; border-radius: var(--d-r12); background: var(--d-pop); color: var(--d-popink); box-shadow: 0 10px 30px rgb(0 0 0 / 22%); }
+.desktop-compose .compose-row > .relative > .absolute > * { padding: 9px 10px; border-radius: var(--d-r8); color: var(--d-popink); font-size: calc(15px * var(--d-us)); }
+.desktop-compose .compose-row > .relative > .absolute > button:is(:hover, .bg-accent) { background: var(--d-pophover); color: var(--d-popink); }
+.desktop-compose .compose-row > .relative > .absolute * { color: inherit; }
+.desktop-compose .compose-subject-row label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.desktop-compose .compose-subject-row input { height: auto; margin: 22px 0 12px; padding: 0; border: 0; border-radius: 0; box-shadow: none; color: var(--d-ink); font: var(--d-dw) calc(30px * var(--d-ds))/1.27 var(--d-fd); }
+.desktop-compose .compose-subject-row input::placeholder { color: var(--d-muted); opacity: .75; }
+.desktop-compose .compose-subject-row input:focus-visible { outline: 0; }
+
+.desktop-compose .compose-files { padding: 0 0 8px; font-size: calc(14px * var(--d-us)); }
+.desktop-compose .compose-files p { color: var(--d-muted); font-size: calc(14px * var(--d-us)); }
+.desktop-compose .compose-files p[role='alert'] { padding: 10px 14px; border-radius: var(--d-r10); background: var(--d-hi); color: var(--d-ink); }
+.desktop-compose .compose-files a { color: var(--d-ink); font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.desktop-compose .desktop-attachment-chip { padding: 5px 6px 5px 12px; border: 0; border-radius: var(--d-r10); background: var(--d-soft); color: var(--d-ink); }
+.desktop-compose .desktop-attachment-chip small { color: var(--d-muted); font-size: calc(13px * var(--d-us)); }
+.desktop-compose .desktop-attachment-chip button { width: 26px; height: 26px; border-radius: var(--d-r6); }
+.desktop-compose .desktop-attachment-chip button:hover { background: var(--d-track); }
+
+/* Format tools stay away until "Format" is on. */
+.desktop-compose[data-format='false'] .compose-format, .desktop-compose[data-format='false'] .compose-editor > div > div:first-child:not(:last-child) { display: none; }
+.desktop-compose .compose-format { padding: 2px 0 6px; }
+.desktop-compose .compose-format button, .desktop-compose .compose-editor .flex-wrap button { height: 34px; border-radius: var(--d-r8); color: var(--d-ink); font-size: calc(14px * var(--d-us)); background: none; }
+.desktop-compose .compose-format button { padding: 0 10px; }
+.desktop-compose .compose-format button[data-variant='default'] { background: var(--d-chip); font-weight: 600; }
+.desktop-compose .compose-editor .flex-wrap { gap: 2px; padding: 4px; margin-bottom: 12px; border: 0; border-radius: var(--d-r10); background: var(--d-soft); }
+.desktop-compose .compose-editor .flex-wrap button { width: 34px; }
+.desktop-compose .compose-editor .flex-wrap button.bg-accent { background: var(--d-chip); }
+.desktop-compose :is(.compose-format, .compose-foot, .compose-editor .flex-wrap) button:hover:not(:disabled) { background: var(--d-hover); color: var(--d-ink); }
+.desktop-compose .compose-editor .flex-wrap [data-slot='separator'] { background: var(--d-line); }
+.desktop-compose .compose-editor { overflow: hidden; }
+.desktop-compose .compose-editor .tiptap { min-height: 100%; padding: 0 2px; outline: 0; color: var(--d-ink); font: 400 calc(17px * var(--d-rs))/1.65 var(--d-fr); }
+.desktop-compose .compose-editor .tiptap p { margin: 0 0 16px; }
+.desktop-compose .compose-editor .tiptap p.is-editor-empty:first-child::before { color: var(--d-muted); opacity: 1; }
+.desktop-compose .compose-editor .tiptap a { color: inherit; text-decoration: underline; }
+.desktop-compose .compose-editor .tiptap blockquote { margin: 0 0 16px; padding: 0 0 0 16px; border-left: 3px solid var(--d-track); color: var(--d-muted); }
+.desktop-compose .compose-editor textarea { padding: 0 2px; color: var(--d-ink); background: none; font: 400 15px/1.65 var(--desktop-mono); }
+.desktop-compose .compose-event { display: grid; gap: 8px; margin-bottom: 14px; padding: 14px 16px; border-radius: var(--d-r12); background: var(--d-soft); }
+.desktop-compose .compose-event > * { margin: 0; }
+.desktop-compose .compose-event label { width: 72px; }
+.desktop-compose .compose-event label[for] { width: auto; }
+.desktop-compose :is(.compose-event, .compose-later) input:not([type='checkbox']) { --field: var(--d-paper); height: 40px; padding: 0 12px; border: 0; border-radius: var(--d-r10); box-shadow: none; color: var(--d-ink); font-size: calc(15px * var(--d-us)); color-scheme: var(--d-scheme); }
+.desktop-compose .compose-later { margin: 10px 0 0; padding: 14px 16px; border-radius: var(--d-r12); background: var(--d-hi); color: var(--d-ink); }
+.desktop-compose .compose-later > div { gap: 12px; }
+.desktop-compose .compose-later label { font-size: calc(15px * var(--d-us)); font-weight: 600; color: var(--d-ink); }
+.desktop-compose .compose-later p { margin-top: 6px; font-size: calc(14px * var(--d-us)); color: var(--d-mutedhi); }
+.desktop-compose .compose-later p[role='alert'] { color: var(--d-danger); }
+.desktop-compose .compose-later button { height: 40px; padding: 0 16px; border-radius: var(--d-r10); background: var(--d-solid); color: var(--d-solidink); font-size: calc(15px * var(--d-us)); font-weight: 600; }
+.desktop-compose .compose-note { padding: 8px 0 0; font-size: calc(14px * var(--d-us)); color: var(--d-muted); }
+
+.desktop-compose .compose-foot { justify-content: flex-start; gap: 4px; padding: 14px 0 0; margin-left: -12px; }
+.desktop-compose .compose-foot button { height: 44px; padding: 0 12px; border: 0; border-radius: var(--d-r10); box-shadow: none; background: none; color: var(--d-ink); font-size: calc(15px * var(--d-us)); font-weight: 500; }
+.desktop-compose .compose-foot button:disabled { opacity: .55; }
+.desktop-compose .compose-foot svg { display: none; }
+.desktop-compose .compose-foot button[aria-expanded='true'] { background: var(--d-chip); }
+.desktop-compose .compose-foot [data-testid='compose-later'] { margin-left: auto; }
+.desktop-compose .compose-foot [data-testid='compose-send'] { height: 48px; margin-left: 4px; padding: 0 28px; border-radius: var(--d-r12); background: var(--d-acc); color: var(--d-accink); font-size: calc(16px * var(--d-us)); font-weight: 600; }
+.desktop-compose .compose-foot [data-testid='compose-send']:hover:not(:disabled) { background: var(--d-acc); color: var(--d-accink); filter: brightness(1.06); }
+.desktop-compose [data-testid='compose-copies'] { height: 40px; padding: 0 10px; border-radius: var(--d-r8); color: var(--d-muted); font-size: calc(15px * var(--d-us)); font-weight: 400; }
+.desktop-compose [data-testid='compose-copies']:hover { background: var(--d-hover); color: var(--d-ink); }
+.desktop-compose :is(button, select, input[type='checkbox']):focus-visible { outline: 3px solid var(--d-focus); outline-offset: 2px; box-shadow: none; }
+@media (max-width: 900px) { .rm-compose { grid-template-columns: 0 44px minmax(0, 1fr) 44px 0; gap: 0 12px; padding-left: 0; padding-right: 0; } }

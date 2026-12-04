@@ -6,7 +6,6 @@ import { DesktopTabs } from './DesktopTabs';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '@webmail/stores/authStore';
 import { FirstRunSetup } from './FirstRunSetup';
-import { DesktopAccountChoice } from './IMAPAccounts';
 import { Toaster } from 'sonner';
 import { ThunderbirdImport } from './ThunderbirdImport';
 import { mailPlatform } from '@webmail/platform';
@@ -14,6 +13,7 @@ import { AppearanceSettings } from './appearance/Appearance';
 import { appearance, appearanceSettings, useAppearanceSettings } from './appearance/engine';
 import { useReaderPaper } from './appearance/reader';
 import { LocalMailStatus } from './localMail';
+import { Shell } from './screens/Shell';
 
 export default function App({ session, events }: { session: SessionBinding; events?: RuntimeEvents }) {
   useReaderPaper();
@@ -35,7 +35,7 @@ export default function App({ session, events }: { session: SessionBinding; even
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
   }, [canOpenAppearance]);
-  const mail = settingUp || steps.length ? <FirstRunSetup session={session} onFinished={() => setSettingUp(false)} /> : <><MailApp showToasts={false} loginPage={<SignIn session={session} />} /><DesktopAccountChoice session={session} /></>;
+  const mail = settingUp || steps.length ? <FirstRunSetup session={session} onFinished={() => setSettingUp(false)} /> : <MailApp showToasts={false} loginPage={<SignIn session={session} />} shell={<Shell session={session} />} />;
   return (
     <TooltipProvider>
       <div className="flex h-full min-h-0 flex-col">
@@ -44,7 +44,7 @@ export default function App({ session, events }: { session: SessionBinding; even
       </div>
       {canOpenAppearance && showAppearance && <AppearanceSettings />}
       <ThunderbirdImport />
-      <Toaster richColors position="bottom-right" />
+      <Toaster richColors position="bottom-center" />
     </TooltipProvider>
   );
 }

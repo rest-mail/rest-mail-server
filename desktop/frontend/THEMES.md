@@ -1,9 +1,10 @@
 # Desktop appearance
 
-Open **REST Mail → Settings…** with **⌘,**, or use the paintbrush in the title bar.
-Appearance is available before sign-in as well. Changes apply immediately; there
-is no Apply button and no page reload. Mail and draft tabs remain mounted behind
-Settings. Escape or **Back to app** returns to exactly where you were.
+Open **REST Mail → Settings…** with **⌘,**, or choose **Settings → Appearance** from
+the account menu. Changes apply immediately; there is no Apply button and no page
+reload. Mail and draft tabs remain mounted behind Settings. Escape or **Back to
+mail** returns to exactly where you were. The page also holds the layouts, the row
+height, and **Make your own**.
 
 ## The collection
 
@@ -28,7 +29,16 @@ a predictable canvas on both light and dark themes. Its reading face is embedded
 from bundled font data, within the existing `font-src data:` policy. Scripts,
 remote-font loading and sandbox permissions are not enabled by appearance.
 
-## Remix studio
+## One design, ten themes
+
+`tokens.ts` works out about 80 colours from each palette: paper, quiet panels, the
+highlight, the sidebar, the sign-in colour, and the dark surfaces of the desk and
+Delivery pages. Screens read them as `--d-*` custom properties, together with the
+theme's typefaces, their size corrections, and its corners. A theme may set
+`surfaces` to choose a few of them by hand. `tokens.test.ts` checks the contrast of
+every pair that a screen uses, in all ten themes and with extreme accents.
+
+## Make your own
 
 Pick themes A and B, then choose colours, typography, and shape from either.
 **Surprise me** guarantees different colour and type sources. The accent picker
@@ -36,7 +46,7 @@ automatically chooses contrasting button text; buttons also have a contrasting
 edge. Override each font role, 0–24px corner radius, and 28–48px row spacing.
 Edits persist as **Custom**. Give a combination a name to keep a reusable snapshot
 under **Your themes**. Deleting a saved snapshot leaves the current visual result
-as Custom. **Reset to theme** restores the current colour preset's original
+as Custom. **Reset** restores the current colour preset's original
 typefaces, shape, and accent, clearing all overrides and remix sources.
 
 Settings use desktop-only localStorage keys, separately scoped by server
@@ -62,8 +72,10 @@ For example:
 {"remix":{"colours":"Canopy","typefaces":"Letterpress","shape":"Sorbet","overrides":{"accent":"#ffcc99","display":"Syne","radius":18,"density":40}}}
 ```
 
-`ui_navigate` accepts `/settings/appearance`; `ui_menu` accepts `settings` even
-before sign-in. These tools use the authenticated, existing desktop MCP bridge;
+`ui_navigate` accepts `/settings/appearance`, `/settings/account`, `/settings/away`,
+`/settings/security`, `/add-account`, `/import`, `/filters`, `/delivery`, `/scheduled`,
+`/held`, `/waiting`, `/due`, `/search/<words>`, `/folder/<name>`, `/message/<id>`,
+`/compose` and `/mail`. These tools use the authenticated, existing desktop MCP bridge;
 they never change mail-server settings or shared webmail preferences.
 
 ## Contrast contract

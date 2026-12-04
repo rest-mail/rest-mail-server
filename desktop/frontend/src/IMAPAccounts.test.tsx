@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 vi.mock('@wailsio/runtime', () => ({ Call: { ByName: vi.fn() }, Events: { On: vi.fn(), Emit: vi.fn() } }));
 import { Call } from '@wailsio/runtime';
-import { IMAPAccountSheet, DesktopAccountChoice, accounts } from './IMAPAccounts';
+import { IMAPAccountForm, accounts } from './IMAPAccounts';
+import { AddAccount } from './screens/AddAccount';
 import { useAuthStore } from '@webmail/stores/authStore';
 import { useUIStore } from '@webmail/stores/uiStore';
 import { useMailStore } from '@webmail/stores/mailStore';
@@ -20,15 +21,15 @@ beforeEach(() => {
   vi.spyOn(useMailStore.getState(), 'loadAccounts').mockResolvedValue();
 });
 
-describe('native IMAP account sheet', () => {
+describe('native IMAP account form', () => {
   it('sends credentials only to the native account binding and retains only identity', async () => {
     vi.mocked(Call.ByName).mockResolvedValue({ id: 4503599627370497, type: 'imap', address: 'reader@example.test' });
     const close = vi.fn();
-    render(<IMAPAccountSheet session={binding} onClose={close} />);
+    render(<IMAPAccountForm session={binding} onClose={close} />);
     for (const [label, value] of [['IMAP email address', 'reader@example.test'], ['IMAP username', 'reader'], ['IMAP password', 'private-password'], ['IMAP server', 'imap.example.test'], ['SMTP server', 'smtp.example.test']]) {
       fireEvent.change(screen.getByLabelText(label), { target: { value } });
     }
-    fireEvent.submit(screen.getByRole('button', { name: 'Add IMAP account' }).closest('form')!);
+    fireEvent.submit(screen.getByRole('form', { name: 'Add IMAP account' }));
     await waitFor(() => expect(close).toHaveBeenCalled());
     expect(Call.ByName).toHaveBeenCalledWith('main.Accounts.AddIMAPAccount', { host: 'imap.example.test', port: 993, username: 'reader', password: 'private-password', smtp_host: 'smtp.example.test', smtp_port: 587, address: 'reader@example.test' });
     expect(JSON.stringify(useAuthStore.getState())).not.toContain('private-password');
@@ -37,19 +38,20 @@ describe('native IMAP account sheet', () => {
 
   it('does not echo upstream errors and clears the password after refusal', async () => {
     vi.mocked(Call.ByName).mockRejectedValue(new Error('server echoed private-password'));
-    render(<IMAPAccountSheet session={binding} onClose={vi.fn()} />);
+    render(<IMAPAccountForm session={binding} onClose={vi.fn()} />);
     fireEvent.change(screen.getByLabelText('IMAP password'), { target: { value: 'private-password' } });
-    fireEvent.submit(screen.getByRole('button', { name: 'Add IMAP account' }).closest('form')!);
+    fireEvent.submit(screen.getByRole('form', { name: 'Add IMAP account' }));
     expect((await screen.findByRole('alert')).textContent).not.toContain('private-password');
     expect((screen.getByLabelText('IMAP password') as HTMLInputElement).value).toBe('');
   });
 
   it('uses the existing add account view without changing shared webmail', () => {
     useAuthStore.setState({ isAuthenticated: true }); useUIStore.setState({ view: 'addAccount' });
-    render(<DesktopAccountChoice session={binding} />);
-    expect(screen.getByRole('dialog', { name: 'Account type' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'IMAP and SMTP' }));
-    expect(screen.getByRole('dialog', { name: 'Add IMAP account' })).toBeTruthy();
+    render(<AddAccount session={binding} />);
+    expect(screen.getByRole('radiogroup', { name: 'Account type' })).toBeTruthy();
+    expect(screen.getByRole('form', { name: 'Add REST Mail account' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Any other mail/ }));
+    expect(screen.getByRole('form', { name: 'Add IMAP account' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(useUIStore.getState().view).toBe('mail');
   });

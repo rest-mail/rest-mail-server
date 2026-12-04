@@ -1,17 +1,19 @@
 import type { Plugin } from 'vite';
+import { attachments, contacts, credentials, messages, pipelines, pipelineTest, quarantine, scheduled, tlsReports, vacation } from './fixtures';
+
+/** The words and filters of a search, close enough to the server's for trying the screen. */
+function matches(message: typeof messages[number], query: string): boolean {
+  return [...query.matchAll(/(\w+):(?:"([^"]+)"|(\S+))|(\S+)/g)].every(([, operator, quoted, plain, word]) => {
+    const value = (quoted ?? plain ?? word ?? '').toLowerCase();
+    if (operator === 'has') return message.has_attachments;
+    if (operator === 'is') return !message.is_read;
+    if (operator === 'from') return `${message.sender} ${message.sender_name}`.toLowerCase().includes(value);
+    if (operator === 'after') return message.received_at >= value;
+    return `${message.subject} ${message.body_text}`.toLowerCase().includes(value);
+  });
+}
 
 export function devMock(): Plugin {
-  const messages = Array.from({ length: 56 }, (_, index) => ({
-    id: index + 1, mailbox_id: 1, thread_id: index < 2 ? 'welcome' : `thread-${index}`,
-    class: 'personal', folder: 'INBOX', message_id: `<fixture-${index}@example.test>`,
-    sender: index === 0 ? 'team@restmail.test' : 'alex@example.test', sender_name: index === 0 ? 'REST Mail team' : 'Alex Morgan',
-    recipients_to: ['chris@restmail.test'], subject: index === 0 ? 'Welcome to REST Mail desktop' : index === 1 ? 'Re: Welcome to REST Mail desktop' : ['Weekend plans', 'Project notes', 'Design review'][index % 3] + ` ${index + 1}`,
-    size_bytes: 2048, has_attachments: index === 0, is_read: index > 3, is_flagged: false, is_starred: false, is_draft: false,
-    received_at: new Date(Date.UTC(2026, 10, 21, 12, 0) - index * 3600000).toISOString(),
-    body_text: 'Your mail, in one place. This is development fixture data, never included in a production build.',
-    body_html: '<h1>Welcome aboard</h1><p>Your mail, in one place.</p><p>This is the shared REST Mail reader, running on your desktop.</p><img src="https://example.invalid/tracking.png" alt="Remote image blocked"><script>window.__mailScriptRan = true</script>',
-    headers: { From: 'team@restmail.test', Subject: 'Welcome to REST Mail desktop' }, in_reply_to: '', references: '',
-  }));
   return {
     name: 'desktop-development-fixtures', apply: 'serve',
     configureServer(server) {
@@ -25,19 +27,19 @@ export function devMock(): Plugin {
         const input = body ? JSON.parse(body) : {};
         let result: unknown = { data: {} };
         if (route.endsWith('/events')) { response.writeHead(200, { 'Content-Type': 'text/event-stream' }); response.write(': fixture stream\n\n'); return; }
-        if (route === '/accounts') result = { data: [{ id: 1, address: 'chris@restmail.test', display_name: 'Chris', is_primary: true }] };
-        else if (route.endsWith('/folders')) result = { data: ['INBOX', 'Sent', 'Drafts', 'Archive', 'Trash', 'Projects/2026'].map(name => ({ name, total: messages.filter(message => message.folder === name).length, unread: messages.filter(message => message.folder === name && !message.is_read).length })) };
+        if (route === '/accounts') result = { data: [{ id: 1, address: 'sam@oakyard.example', display_name: 'Sam Harper', is_primary: true }] };
+        else if (route.endsWith('/folders')) result = { data: ['INBOX', 'Sent', 'Drafts', 'Archive', 'Trash', 'Workshop'].map(name => ({ name, total: messages.filter(message => message.folder === name).length, unread: messages.filter(message => message.folder === name && !message.is_read).length })) };
         else if (route.endsWith('/quota')) result = { data: { quota_bytes: 1073741824, quota_used_bytes: 12000000, message_count: messages.length, percent_used: 1.1 } };
-        else if (route.endsWith('/search')) result = { data: messages.filter(message => `${message.subject} ${message.body_text}`.toLowerCase().includes((url.searchParams.get('q') ?? '').toLowerCase())) };
+        else if (route.endsWith('/search')) result = { data: messages.filter(message => (!url.searchParams.get('folder') || message.folder === url.searchParams.get('folder')) && matches(message, url.searchParams.get('q') ?? '')) };
         else if (/\/folders\/.+\/messages$/.test(route)) {
           const folder = decodeURIComponent(route.split('/folders/')[1].split('/messages')[0]);
           const start = Number(url.searchParams.get('cursor') ?? 0);
           const folderMessages = messages.filter(message => message.folder === folder);
           result = { data: folderMessages.slice(start, start + 50), pagination: { cursor: String(start + 50), has_more: start + 50 < folderMessages.length, total: folderMessages.length } };
-        } else if (/\/threads\/.+\/messages$/.test(route)) result = { data: messages.filter(message => message.thread_id === decodeURIComponent(route.split('/threads/')[1].split('/')[0])) };
-        else if (route.endsWith('/attachments')) result = { data: [{ id: 1, filename: 'welcome.txt', content_type: 'text/plain', size_bytes: 24 }] };
+        } else if (/\/threads\/[^/]+$/.test(route)) result = { data: messages.filter(message => message.thread_id === decodeURIComponent(route.split('/threads/')[1])) };
+        else if (route.endsWith('/attachments')) result = { data: attachments.get(Number(route.split('/')[2])) ?? [] };
         else if (route.startsWith('/attachments/')) { response.setHeader('Content-Type', 'text/plain'); response.end('Welcome to REST Mail!\n'); return; }
-        else if (route.endsWith('/contacts/suggest')) result = { data: [{ id: 1, name: 'Alex Morgan', email: 'alex@example.test' }] };
+        else if (route.endsWith('/contacts/suggest')) result = { data: contacts.filter(contact => `${contact.name} ${contact.email}`.toLowerCase().includes((url.searchParams.get('q') ?? '').toLowerCase())) };
         else if (route === '/messages/send' || route.endsWith('/send') || route.endsWith('/forward')) result = { data: { id: 99 } };
         else if (route === '/messages/draft' || route.startsWith('/messages/draft/')) {
           const id = Number(route.split('/').pop()) || 99;
@@ -49,8 +51,22 @@ export function devMock(): Plugin {
           if (request.method === 'PATCH') Object.assign(message ?? {}, input);
           if (request.method === 'DELETE' && message) message.folder = 'Trash';
           result = { data: message };
-        } else if (route.endsWith('/recipients') || route.endsWith('/scheduled') || route.endsWith('/awaiting')) result = { data: [] };
-        else if (route.endsWith('/seal')) result = { data: { valid: true, sealed: false } };
+        } else if (/\/threads\/[^/]+\/due$/.test(route)) {
+          const thread = decodeURIComponent(route.split('/threads/')[1].split('/')[0]);
+          messages.filter(message => message.thread_id === thread).forEach(message => { message.due = input.due ?? null; message.due_source = input.due ? 'user' : null; });
+          result = { data: { thread_id: thread, due: input.due ?? null, due_source: input.due ? 'user' : null } };
+        } else if (route.endsWith('/threads')) result = { data: messages.filter(message => message.awaiting_since).map(message => ({ thread_id: message.thread_id, awaiting_since: message.awaiting_since, last_message: message })), pagination: { has_more: false } };
+        else if (route.endsWith('/quarantine')) result = { data: quarantine };
+        else if (route.endsWith('/scheduled')) result = { data: scheduled };
+        else if (route.endsWith('/vacation')) result = { data: vacation };
+        else if (route.startsWith('/admin/tls-reports')) result = { data: tlsReports, pagination: { total: tlsReports.length, has_more: false } };
+        else if (route === '/admin/pipelines') result = { data: pipelines };
+        else if (route === '/admin/pipelines/test') result = { data: pipelineTest };
+        else if (route.endsWith('/credentials')) result = { data: credentials };
+        else if (route.endsWith('/quiet-hours')) result = { data: { enabled: true, start: '20:00', end: '07:00', time_zone: 'Europe/Berlin' } };
+        else if (route.endsWith('/contact-reply-time')) result = { data: { enabled: true } };
+        else if (route.endsWith('/recipients')) result = { data: { recipients: [] } };
+        else if (route.endsWith('/seal')) result = { data: { state: 'intact', sealed_hash: '4f2c91a7d05be2388a7743' } };
         else if (route.endsWith('/time-zone')) result = { data: { time_zone: 'Europe/Berlin' } };
         response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify(result));
       });
