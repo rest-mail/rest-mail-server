@@ -5,7 +5,7 @@ import * as api from '@webmail/api/client';
 import type { FilterConfig, PipelineData, PipelineTestResult } from '@webmail/api/client';
 import { DeepNav } from './DeepNav';
 import { Menu } from './Menu';
-import { Switch, reason } from './controls';
+import { Failed, Switch, reason } from './controls';
 
 const known: Record<string, [name: string, about: string]> = {
   size_check: ['Size', 'Refuses mail that is too big'],
@@ -132,7 +132,7 @@ export function Filters() {
             <Switch label={name} testId={`step-${index}`} checked={step.enabled} onChange={enabled => change(steps.map((item, at) => at === index ? { ...item, enabled } : item))} />
           </li>;
         })}</ol>}
-      </> : <p role={error ? 'alert' : 'status'}>{error || (flows ? 'This server has no mail filters.' : 'Loading…')}</p>}
+      </> : error ? <><h1>Mail filters</h1><Failed retry={() => void load(null)}>{error}</Failed></> : <p role="status">{flows ? 'This server has no mail filters.' : 'Loading…'}</p>}
     </main>
     {flow && <TryMessage flow={flow.id} result={result} onResult={setResult} />}
   </div>;

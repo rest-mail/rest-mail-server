@@ -1,5 +1,7 @@
-/* One quiet line under the folders: how much mail is on this computer. Offline it shows everywhere. */
+/* One quiet line under the folders: how much mail is on this computer. Offline it is a strip along the whole window, below everything else. */
 .desktop-local-status { position: fixed; z-index: 35; left: 0; bottom: 0; padding: 0 24px 9px; font: 400 calc(11px * var(--d-us)) var(--d-fu); color: var(--d-sidemuted); pointer-events: none; }
 .desktop-local-status > span { display: block; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 body:is(:has(.rm-settings-nav), :not(:has(.desktop-tab-panel:not([hidden]) .rm-side))) .desktop-local-status:not([data-offline]) { display: none; }
-.desktop-local-status[data-offline] { z-index: 60; left: 10px; bottom: 5px; padding: 1px 10px; border-radius: var(--d-r8); background: var(--d-hi); color: var(--d-ink); font-weight: 600; }
+.desktop-local-status[data-offline] { z-index: 60; right: 0; height: 26px; padding: 0 16px; background: var(--d-hi); color: var(--d-ink); font-size: calc(12px * var(--d-us)); font-weight: 600; line-height: 26px; text-align: center; }
+.desktop-local-status[data-offline] > span { max-width: none; }
+body:has(.desktop-local-status[data-offline]) .desktop-tabs { box-sizing: border-box; padding-bottom: 26px; }

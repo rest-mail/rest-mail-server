@@ -70,7 +70,7 @@ function Mine({ messages }: { messages: MessageSummary[] }) {
 interface Waiting { thread: AwaitingThread; address: string; name: string; usual?: number }
 function useWaiting() {
   const account = useMailStore(state => state.activeAccountId);
-  const [waiting, setWaiting] = useState<Waiting[] | null>(null);
+  const [waiting, setWaiting] = useState<Waiting[] | 'failed' | null>(null);
   const loaded = useMailStore(state => state.messages);
   useEffect(() => {
     if (!account) return;
@@ -83,15 +83,16 @@ function useWaiting() {
         return { thread, address, name: contact?.name || displayAddress(address), usual: contact?.usual_reply_seconds ?? undefined };
       }));
       if (active) setWaiting(rows);
-    })().catch(() => { if (active) setWaiting([]); });
+    })().catch(() => { if (active) setWaiting('failed'); });
     return () => { active = false; };
   }, [account, loaded]);
   return waiting;
 }
 
-function Theirs({ waiting }: { waiting: Waiting[] | null }) {
+function Theirs({ waiting: found }: { waiting: Waiting[] | 'failed' | null }) {
+  const waiting = found === 'failed' ? null : found;
   return <section className="rm-theirs" aria-labelledby="turns-theirs"><h2 id="turns-theirs">Their turn</h2>
-    <p>{waiting?.length === 0 ? 'You wait for nobody.' : 'You wrote last. The dark mark is their usual reply time.'}</p>
+    <p>{found === 'failed' ? 'Could not load this. Your server did not answer.' : waiting?.length === 0 ? 'You wait for nobody.' : 'You wrote last. The dark mark is their usual reply time.'}</p>
     <div className="rm-turn-lines">{waiting?.map(({ thread, address, name, usual }) => { const bar = waitBar(thread.awaiting_since, usual); return <button key={thread.thread_id} data-testid={`waiting-${thread.thread_id}`} title={address} onClick={() => open(thread.last_message.id)}>
       <span className="rm-turn-top"><b>{name}</b><span data-late={bar.late}>{howLong(thread.awaiting_since)}</span></span>
       <span className="rm-turn-cut">{thread.last_message.subject || '(no subject)'}</span>

@@ -6,7 +6,7 @@ import { AuthenticatorSetup } from '@webmail/components/auth/AuthenticatorSetup'
 import { appPasswordRefusal, appPasswordsReducer, formatCredentialDate, initialAppPasswords, type AppPasswordRefusal } from '@webmail/lib/appPasswords';
 import { useAuthStore } from '@webmail/stores/authStore';
 import { useMailStore } from '@webmail/stores/mailStore';
-import { Field, reason } from './controls';
+import { Failed, Field, reason } from './controls';
 import { relativeDay } from './mailbox';
 
 function codeRefusal(error: unknown): string {
@@ -28,6 +28,7 @@ function SecondLock() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const load = useCallback(async () => {
+    setError('');
     try { setEnabled((await api.getTwoFactorStatus()).data.enabled); } catch (problem) { setError(reason(problem, 'Could not load your security settings.')); }
   }, []);
   useEffect(() => { void load(); }, [load]);
@@ -46,7 +47,7 @@ function SecondLock() {
     <div><h2>2. Keep your recovery codes</h2><p>Each one works once if you lose your phone. You see them only now.</p><ul className="rm-codes">{enrollment.recovery_codes.map(item => <li key={item}><code>{item}</code></li>)}</ul><button type="button" className="rm-chip-button" onClick={() => void copy(enrollment.recovery_codes.join('\n'))}>Copy all codes</button></div>
     <form onSubmit={confirm}><h2>3. Type the code your phone shows</h2><Field label="Code"><input className="rm-input" inputMode="numeric" autoComplete="one-time-code" data-testid="lock-code" value={code} onChange={event => setCode(event.target.value)} /></Field>{problem}<div className="rm-buttons"><button className="rm-solid rm-button" data-testid="lock-confirm" disabled={busy || !code.trim()}>{busy ? 'Checking…' : 'Turn on'}</button><button type="button" className="rm-quiet rm-button" onClick={cancel}>Cancel</button></div></form>
   </section>;
-  if (enabled === null) return error ? <div>{problem}</div> : <div className="rm-card-loading" role="status" aria-label="Loading" />;
+  if (enabled === null) return error ? <section className="rm-lock-failed"><Failed retry={() => void load()}>{error}</Failed></section> : <div className="rm-card-loading" role="status" aria-label="Loading" />;
   if (!enabled) return <section className="rm-callout" data-testid="lock-off">
     <div><h2>Only a password guards your mail</h2><p>Add your phone as a second lock. It takes about one minute.</p>{problem}</div>
     <button className="rm-callout-button" data-testid="lock-start" disabled={busy} onClick={() => void start()}>{busy ? 'Starting…' : 'Add my phone'}</button>
@@ -63,17 +64,19 @@ function AppPasswords() {
   const account = useMailStore(state => (state.accounts.find(item => item.is_primary) ?? state.accounts[0])?.id);
   const logout = useAuthStore(state => state.logout);
   const [state, dispatch] = useReducer(appPasswordsReducer, initialAppPasswords);
-  const [loading, setLoading] = useState(true);
+  const [listed, setListed] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<AppPasswordRefusal | null>(null);
+  const [tries, setTries] = useState(0);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   useEffect(() => {
-    if (!account) { setLoading(false); return; }
+    if (!account) { setListed('ready'); return; }
     let active = true;
-    api.listAppPasswords(account).then(({ data }) => { if (active) dispatch({ type: 'loaded', items: data ?? [] }); }).catch(error => { if (active) setRefusal(appPasswordRefusal(error)); }).finally(() => { if (active) setLoading(false); });
+    setListed('loading');
+    api.listAppPasswords(account).then(({ data }) => { if (active) { dispatch({ type: 'loaded', items: data ?? [] }); setListed('ready'); } }).catch(error => { if (!active) return; const refused = appPasswordRefusal(error); if (refused.signIn) setRefusal(refused); else setListed('failed'); });
     return () => { active = false; };
-  }, [account]);
+  }, [account, tries]);
   const attempt = async (work: () => Promise<void>) => { setBusy(true); setRefusal(null); try { await work(); } catch (error) { setRefusal(appPasswordRefusal(error)); } finally { setBusy(false); } };
   const make = (event: FormEvent) => {
     event.preventDefault();
@@ -92,7 +95,8 @@ function AppPasswords() {
       <b>{item.name}</b><span>{state.confirmingRevoke === item.id ? 'Apps using it will stop working.' : used(item.last_used_at, item.created_at)}</span>
       {state.confirmingRevoke === item.id ? <><button className="rm-chip-button" disabled={busy} onClick={() => dispatch({ type: 'confirmRevoke', id: null })}>Keep</button><button className="rm-chip-button rm-chip-danger" data-testid={`app-remove-confirm-${item.id}`} disabled={busy} onClick={() => remove(item.id)}>Remove now</button></>
         : <button className="rm-chip-button rm-chip-danger" data-testid={`app-remove-${item.id}`} disabled={busy} onClick={() => dispatch({ type: 'confirmRevoke', id: item.id })}>Remove</button>}
-    </li>)}{!loading && !state.items.length && <li><span>No app has its own password yet.</span></li>}</ul>
+    </li>)}{listed === 'ready' && !state.items.length && <li><span>No app has its own password yet.</span></li>}</ul>
+    {listed === 'failed' && <Failed retry={() => setTries(tries + 1)}>Could not load your app passwords.</Failed>}
     <form className="rm-app-form" onSubmit={make}>
       <Field label="Name the app"><input className="rm-input" data-testid="app-name" placeholder="Tablet" maxLength={64} value={name} onChange={event => setName(event.target.value)} /></Field>
       <Field label="Your account password"><input className="rm-input" data-testid="app-account-password" data-ui-sensitive type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} /></Field>

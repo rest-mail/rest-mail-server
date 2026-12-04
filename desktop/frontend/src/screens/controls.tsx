@@ -17,4 +17,11 @@ export function Field({ label, children, hint }: { label: string; children: Reac
   return <label className="rm-field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
 }
 
-export const reason = (error: unknown, fallback: string) => error instanceof Error && error.message ? error.message : fallback;
+/** A bare HTTP status such as “Not Found” tells nobody anything, so the fallback replaces it. */
+const bare = /^(API error \d+: ?)?(Bad Gateway|Not Found|Not Implemented|Forbidden|Internal Server Error|Service Unavailable|Gateway Timeout)?$/;
+export const reason = (error: unknown, fallback: string) => error instanceof Error && !bare.test(error.message) ? error.message : fallback;
+
+/** What went wrong while a page loaded, and the way to try again. */
+export function Failed({ children, retry }: { children: ReactNode; retry: () => void }) {
+  return <div className="rm-error" role="alert"><p>{children}</p><button type="button" className="rm-chip-button" data-testid="try-again" onClick={retry}>Try again</button></div>;
+}

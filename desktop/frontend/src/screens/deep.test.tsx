@@ -84,7 +84,10 @@ describe('mail filters', () => {
     unmount();
     vi.mocked(api.listPipelines).mockRejectedValue(new Error('Not allowed'));
     render(<Filters />);
-    expect((await screen.findByRole('alert')).textContent).toBe('Not allowed');
+    expect((await screen.findByRole('alert')).textContent).toContain('Not allowed');
+    vi.mocked(api.listPipelines).mockResolvedValue({ data: structuredClone(flows) } as never);
+    fireEvent.click(screen.getByTestId('try-again'));
+    expect(await screen.findByRole('heading', { name: 'Incoming mail' })).toBeTruthy();
   });
 });
 
@@ -111,7 +114,9 @@ describe('delivery security', () => {
     unmount();
     vi.mocked(api.listTLSReports).mockRejectedValueOnce(new Error('Only for admins'));
     render(<Delivery />);
-    expect((await screen.findByRole('alert')).textContent).toBe('Only for admins');
+    expect((await screen.findByRole('alert')).textContent).toContain('Only for admins');
+    fireEvent.click(screen.getByTestId('try-again'));
+    await waitFor(() => expect(api.listTLSReports).toHaveBeenCalledTimes(3));
     expect(safeLine([])).toBe('No connections were reported');
     expect(safeLine([{ total_successful: 5, total_failure: 0 }])).toBe('All 5 connections were safe');
   });

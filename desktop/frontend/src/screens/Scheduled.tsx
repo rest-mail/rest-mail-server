@@ -4,7 +4,7 @@ import * as api from '@webmail/api/client';
 import { displayAddress } from '@webmail/lib/addressDisplay';
 import { CANCELLED_OUTCOME, canCancel, cancelPrompt, recipientsOf, withoutCancelled, type ScheduledMessage } from '@webmail/lib/scheduledSend';
 import { counts } from './mailbox';
-import { reason } from './controls';
+import { Failed, reason } from './controls';
 
 const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 const clock = (date: Date) => date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -53,8 +53,8 @@ export function Scheduled() {
   const button = (item: ScheduledMessage, className: string) => canCancel(item) && <button className={className} data-testid={`scheduled-cancel-${item.id}`} disabled={busy === item.id} onClick={() => void cancel(item)}>{busy === item.id ? 'Cancelling…' : 'Cancel sending'}</button>;
   return <main className="rm-page rm-scheduled" data-testid="scheduled-page">
     <h1>Scheduled</h1>
-    <p className="rm-lead">{items === null ? 'Loading…' : error ? '' : scheduledLine(going.length, stuck.length) || 'Nothing is waiting to go out. Use Send later while you write to add one.'}</p>
-    {error && <p className="rm-error" role="alert">{error}</p>}
+    <p className="rm-lead" hidden={!!error}>{items === null ? 'Loading…' : scheduledLine(going.length, stuck.length) || 'Nothing is waiting to go out. Use Send later while you write to add one.'}</p>
+    {error && <Failed retry={() => void load()}>{error}</Failed>}
     {stuck.map(item => { const at = new Date(item.scheduled_at); return <section className="rm-callout" key={item.id} data-testid={`scheduled-${item.id}`}>
       <div><h2>{item.subject || '(no subject)'} did not go out</h2><p>To {people(item)}, planned for {fullDay(at)} at {clock(at)}. {item.last_error ? `Your server says: ${item.last_error}.` : 'Your server’s send limit is holding it back.'}</p></div>
       {button(item, 'rm-callout-button')}

@@ -4,7 +4,7 @@ import * as api from '@webmail/api/client';
 import { displayAddress } from '@webmail/lib/addressDisplay';
 import { useMailStore } from '@webmail/stores/mailStore';
 import { Braces } from './Braces';
-import { Field, Switch, reason } from './controls';
+import { Failed, Field, Switch, reason } from './controls';
 
 const day = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long' });
 export function awayLine(on: boolean, from: string, until: string): string {
@@ -18,6 +18,8 @@ export function Away() {
   const { activeAccountId, accounts } = useMailStore();
   const account = accounts.find(item => item.id === activeAccountId);
   const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [on, setOn] = useState(false);
   const [subject, setSubject] = useState('');
@@ -27,13 +29,14 @@ export function Away() {
   useEffect(() => {
     if (!activeAccountId) return;
     let active = true;
-    setLoaded(false);
+    setLoaded(false); setError('');
     api.getVacation(activeAccountId).then(({ data }) => {
-      if (!active || !data) return;
-      setOn(data.enabled); setSubject(data.subject || ''); setBody(data.body || ''); setFrom(data.start_date?.split('T')[0] || ''); setUntil(data.end_date?.split('T')[0] || '');
-    }).catch(() => {}).finally(() => { if (active) setLoaded(true); });
+      if (!active) return;
+      if (data) { setOn(data.enabled); setSubject(data.subject || ''); setBody(data.body || ''); setFrom(data.start_date?.split('T')[0] || ''); setUntil(data.end_date?.split('T')[0] || ''); }
+      setLoaded(true);
+    }).catch(problem => { if (active) setError(reason(problem, 'Could not load your away reply.')); });
     return () => { active = false; };
-  }, [activeAccountId]);
+  }, [activeAccountId, attempt]);
   const store = async (enabled: boolean) => {
     if (!activeAccountId) return;
     setBusy(true);
@@ -55,6 +58,7 @@ export function Away() {
   };
   const submit = (event: FormEvent) => { event.preventDefault(); void store(on); };
   const name = account?.display_name || displayAddress(account?.address ?? '');
+  if (error) return <main className="rm-page rm-settings-main" data-testid="settings-away-page"><h1>Away reply</h1><Failed retry={() => setAttempt(attempt + 1)}>{error}</Failed></main>;
   return <main className="rm-page rm-settings-main rm-away" data-testid="settings-away-page">
     <form onSubmit={submit} aria-busy={!loaded}>
       <h1>Away reply</h1>

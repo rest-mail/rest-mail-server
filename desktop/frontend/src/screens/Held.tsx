@@ -7,7 +7,7 @@ import { formatListDate } from '@webmail/lib/listDate';
 import { useMailStore } from '@webmail/stores/mailStore';
 import { BraceDivider } from './BraceDivider';
 import { counts, longDate } from './mailbox';
-import { reason } from './controls';
+import { Failed, reason } from './controls';
 
 /** Why the server held a message, said so that nobody needs to know what DMARC is. */
 export function heldReason(item: Pick<QuarantineItem, 'quarantine_reason' | 'sender'>): { short: string; long: string; tone: 'bad' | 'warn' } {
@@ -25,13 +25,14 @@ export function Held() {
   const [selected, setSelected] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!account) return;
     let active = true;
     setItems(null); setError('');
     api.listQuarantine(account).then(({ data }) => { if (active) { setItems(data ?? []); setSelected(data?.[0]?.id ?? null); } }).catch(problem => { if (active) { setItems([]); setError(reason(problem, 'Could not load held mail.')); } });
     return () => { active = false; };
-  }, [account]);
+  }, [account, attempt]);
   const item = items?.find(entry => entry.id === selected) ?? null;
   const gone = (id: number) => setItems(current => {
     const index = (current ?? []).findIndex(entry => entry.id === id), next = (current ?? []).filter(entry => entry.id !== id);
@@ -54,7 +55,7 @@ export function Held() {
   return <div className="rm-panes" data-testid="held-page">
     <section className="rm-list rm-held-list" aria-label="Held for review" ref={list}>
       <div className="rm-held-head"><h1>Held for review</h1><p>{items && !items.length && !error ? 'Nothing is held. Your filters let everything through.' : 'These did not reach your inbox.'}</p></div>
-      {error && <p className="rm-error rm-empty" role="alert">{error}</p>}
+      {error && <div className="rm-empty"><Failed retry={() => setAttempt(attempt + 1)}>{error}</Failed></div>}
       <div className="rm-rows">{(items ?? []).map(entry => { const held = heldReason(entry); return <div className="rm-row" key={entry.id} data-selected={entry.id === selected}><button className="rm-held-row" data-testid={`held-${entry.id}`} aria-current={entry.id === selected ? 'true' : undefined} onClick={() => setSelected(entry.id)}>
         <b>{entry.subject || '(no subject)'}</b><time>{formatListDate(entry.received_at, new Date(), true)}</time><span>{displayAddress(entry.sender)}</span><small data-tone={held.tone}>{held.short}</small></button></div>; })}</div>
     </section>

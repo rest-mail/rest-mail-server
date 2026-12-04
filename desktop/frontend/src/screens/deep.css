@@ -65,6 +65,9 @@
 .rm-verdict :is(b, span) { display: block; }
 .rm-verdict b { font: var(--d-dw) calc(18px * var(--d-ds))/1.35 var(--d-fd); }
 
+.rm-deep .rm-error { color: var(--d-dink); }
+.rm-deep .rm-error .rm-chip-button { background: var(--d-dchip); color: var(--d-dbright); }
+
 .rm-shell .rm-delivery { padding: 40px 56px 50px 48px; }
 .rm-delivery > * { max-width: 900px; }
 .rm-deep .rm-delivery h1 { margin-bottom: 6px; font-size: calc(34px * var(--d-ds)); line-height: 1.24; }

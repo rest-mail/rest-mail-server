@@ -163,9 +163,16 @@ func sanitize(value any, manager Manager) any {
 	return value
 }
 
+// unreachable is what people read when the server gives no usable answer.
+const unreachable = "Could not reach your mail server. Check your connection and try again."
+
 func fail(writer http.ResponseWriter, status int) {
 	writer.Header().Set("Content-Type", "application/json")
 	writer.Header().Set("Cache-Control", "no-store")
 	writer.WriteHeader(status)
-	_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]string{"code": http.StatusText(status), "message": http.StatusText(status)}})
+	message := http.StatusText(status)
+	if status == http.StatusBadGateway {
+		message = unreachable
+	}
+	_ = json.NewEncoder(writer).Encode(map[string]any{"error": map[string]string{"code": http.StatusText(status), "message": message}})
 }

@@ -27,7 +27,7 @@ describe('local SQLite mail UI', () => {
   it('shows offline availability and source labels, and passes better search results on', async () => {
     render(<LocalMailStatus />);
     await screen.findByTestId('local-mail-status');
-    expect(screen.getByTestId('local-mail-status').textContent).toContain('Offline — synced mail available');
+    expect(screen.getByTestId('local-mail-status').textContent).toContain('Offline. Showing saved mail.');
     const detail: IndexResponse = { path: '/api/v1/accounts/1/search?q=cafe&folder=INBOX', source: 'local', offline: true, result: { data: [{ id: 1, subject: 'Café notes', snippet: '⟦café⟧ <script>', source: 'local' } as never] } };
     fireEvent(window, new CustomEvent('desktop:index-response', { detail }));
     expect(screen.getByTestId('local-mail-status').dataset.offline).toBe('true');

@@ -11,7 +11,9 @@
 .rm-settings-main > * { max-width: 860px; }
 .rm-page h1 { margin-bottom: 20px; font-size: calc(36px * var(--d-ds)); line-height: 1.17; }
 .rm-error { color: var(--d-danger); font-weight: 500; }
-div.rm-error { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 14px; }
+div.rm-error { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; margin-top: 14px; }
+.rm-empty > div.rm-error { margin-top: 0; }
+.rm-lock-failed { margin-bottom: 34px; }
 
 /* Controls */
 .rm-switch { flex: none; display: flex; justify-content: flex-start; width: 48px; height: 28px; padding: 3px !important; border-radius: var(--d-rtog) !important; background: var(--d-toff) !important; transition: background .15s; }

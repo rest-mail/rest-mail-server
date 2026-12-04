@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import * as api from '@webmail/api/client';
 import type { TLSReport } from '@webmail/api/client';
 import { DeepNav } from './DeepNav';
-import { reason } from './controls';
+import { Failed, reason } from './controls';
 
 const page = 20;
 const number = (value: number) => value.toLocaleString();
@@ -21,12 +21,13 @@ export function Delivery() {
   const [offset, setOffset] = useState(0);
   const [domain, setDomain] = useState('');
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
     api.listTLSReports({ limit: page, offset }).then(response => { if (active) { setReports(response.data ?? []); setTotal(response.pagination?.total ?? response.data?.length ?? 0); setError(''); } })
       .catch(problem => { if (active) { setReports([]); setError(reason(problem, 'Could not load the reports.')); } });
     return () => { active = false; };
-  }, [offset]);
+  }, [offset, attempt]);
   const domains = [...new Set((reports ?? []).map(report => report.policy_domain))];
   const shown = (reports ?? []).filter(report => !domain || report.policy_domain === domain);
   const failures = shown.filter(report => report.total_failure > 0).sort((first, second) => second.total_failure - first.total_failure);
@@ -34,7 +35,7 @@ export function Delivery() {
   return <div className="rm-deep" data-testid="delivery-page">
     <DeepNav title="Delivery" label="Domains" other="filters">{domains.map(name => { const on = domain ? domain === name : domains.length === 1; const count = (reports ?? []).filter(report => report.policy_domain === name).length; return <button key={name} className="rm-deep-place" data-testid={`delivery-${name}`} aria-pressed={on} onClick={() => setDomain(domain === name ? '' : name)}><b>{name}</b><span>{count} {count === 1 ? 'report' : 'reports'}</span></button>; })}</DeepNav>
     <main className="rm-page rm-deep-main rm-delivery">
-      {reports === null ? <p role="status">Loading…</p> : error ? <p role="alert">{error}</p> : !shown.length ? <><h1>No reports yet</h1><p>Other mail services report each day if they reached you over an encrypted line. The first reports can take a day.</p></> : <>
+      {reports === null ? <p role="status">Loading…</p> : error ? <><h1>Delivery</h1><Failed retry={() => setAttempt(attempt + 1)}>{error}</Failed></> : !shown.length ? <><h1>No reports yet</h1><p>Other mail services report each day if they reached you over an encrypted line. The first reports can take a day.</p></> : <>
         <h1>{safeLine(shown)}</h1><p>Other mail services report each day if they reached you over an encrypted line.</p>
         {failures.slice(0, 2).map(report => <section className="rm-fail" key={report.id}><b>{number(report.total_failure)}</b><div><h2>{report.reporting_org} could not reach you safely</h2><p>{number(report.total_failure)} of {number(report.total_failure + report.total_successful)} tries failed on {day(report.start_date)}. {report.total_successful ? `The other ${number(report.total_successful)} worked.` : 'None worked.'}</p></div></section>)}
         <table><thead><tr><th scope="col">Day</th><th scope="col">Reported by</th><th scope="col">Checked with</th><th scope="col">Safe</th><th scope="col">Failed</th></tr></thead>

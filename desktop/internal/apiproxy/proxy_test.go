@@ -169,4 +169,7 @@ func TestProxyMapsNetworkFailuresTo502(t *testing.T) {
 	if recorder.Code != http.StatusBadGateway || !manager.Status().SignedIn {
 		t.Fatalf("bad error mapping: %d", recorder.Code)
 	}
+	if !strings.Contains(recorder.Body.String(), unreachable) {
+		t.Fatalf("unreadable error: %s", recorder.Body)
+	}
 }
