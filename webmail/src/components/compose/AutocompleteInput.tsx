@@ -10,9 +10,10 @@ interface AutocompleteInputProps {
   onChange: (emails: string[]) => void;
   placeholder?: string;
   testId?: string;
+  label?: string;
 }
 
-export function AutocompleteInput({ value, onChange, placeholder, testId }: AutocompleteInputProps) {
+export function AutocompleteInput({ value, onChange, placeholder, testId, label }: AutocompleteInputProps) {
   const { activeAccountId } = useMailStore();
   const [inputValue, setInputValue] = useState('');
   const [suggestions, setSuggestions] = useState<ContactSuggestion[]>([]);
@@ -203,6 +204,7 @@ export function AutocompleteInput({ value, onChange, placeholder, testId }: Auto
         ))}
         <input
           data-testid={testId}
+          aria-label={label}
           ref={inputRef}
           type="text"
           value={inputValue}

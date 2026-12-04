@@ -60,6 +60,10 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
   const [showSchedule, setShowSchedule] = useState(false);
   const [scheduleAt, setScheduleAt] = useState('');
   const [scheduleError, setScheduleError] = useState('');
+  // The desktop app keeps the copy fields and the format tools away until asked for.
+  const [showCopies, setShowCopies] = useState(cc.length > 0 || bcc.length > 0);
+  const [showFormat, setShowFormat] = useState(false);
+  const desktop = !!mailPlatform().desktop;
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   // Auto-save timer
@@ -247,9 +251,9 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
   };
 
   return (
-    <div className={mailPlatform().desktop ? 'desktop-compose h-full flex flex-col bg-background' : 'h-full flex flex-col bg-background'}>
+    <div className={desktop ? 'desktop-compose h-full flex flex-col bg-background' : 'h-full flex flex-col bg-background'} data-copies={desktop ? showCopies : undefined} data-format={desktop ? showFormat || showCalendar : undefined}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2">
+      <div className="compose-head flex items-center justify-between px-4 py-2">
         <h2 className="font-semibold">{draftId ? 'Edit Draft' : 'Compose'}</h2>
         <Button variant="ghost" size="sm" onClick={handleDiscard}>
           <X className="w-4 h-4" />
@@ -258,11 +262,12 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
       <Separator />
 
       {/* Fields */}
-      <div className="px-4 py-3 space-y-2">
-        <div className="flex items-center gap-2">
+      <div className="compose-fields px-4 py-3 space-y-2">
+        <div className="compose-from-row flex items-center gap-2" data-only={accounts.length < 2}>
           <Label className="w-12 text-right text-sm text-muted-foreground">From</Label>
           <select
             data-testid="compose-from"
+            aria-label="From"
             value={from}
             onChange={e => setFrom(e.target.value)}
             className="flex-1 h-9 rounded-md border border-input bg-background px-3 text-sm"
@@ -272,27 +277,28 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
             ))}
           </select>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="compose-row flex items-center gap-2">
           <Label className="w-12 text-right text-sm text-muted-foreground">To</Label>
-          <AutocompleteInput testId="compose-to" value={to} onChange={setTo} placeholder="recipient@example.com" />
+          <AutocompleteInput testId="compose-to" label="To" value={to} onChange={setTo} placeholder={desktop ? 'name@example.com' : 'recipient@example.com'} />
+          {desktop && !showCopies && <Button data-testid="compose-copies" variant="ghost" size="sm" onClick={() => setShowCopies(true)}>Cc and Bcc</Button>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="compose-row compose-copy-row flex items-center gap-2">
           <Label className="w-12 text-right text-sm text-muted-foreground">Cc</Label>
-          <AutocompleteInput testId="compose-cc" value={cc} onChange={setCc} placeholder="" />
+          <AutocompleteInput testId="compose-cc" label="Cc" value={cc} onChange={setCc} placeholder="" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="compose-row compose-copy-row flex items-center gap-2">
           <Label className="w-12 text-right text-sm text-muted-foreground">Bcc</Label>
-          <AutocompleteInput testId="compose-bcc" value={bcc} onChange={setBcc} placeholder="" />
+          <AutocompleteInput testId="compose-bcc" label="Bcc" value={bcc} onChange={setBcc} placeholder="" />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="compose-subject-row flex items-center gap-2">
           <Label className="w-12 text-right text-sm text-muted-foreground">Subject</Label>
-          <Input data-testid="compose-subject" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject" />
+          <Input data-testid="compose-subject" aria-label="Subject" value={subject} onChange={e => setSubject(e.target.value)} placeholder="Subject" />
         </div>
       </div>
       <Separator />
 
       {/* Editor toggle + calendar */}
-      {(mailPlatform().pickAttachments || heldAttachments) && <div className="px-4 py-2 text-sm space-y-2">
+      {(mailPlatform().pickAttachments || heldAttachments) && <div className="compose-files px-4 py-2 text-sm space-y-2">
         {!!heldAttachments?.length && <div className="desktop-attachment-chips">{heldAttachments.map(attachment => <div className="desktop-attachment-chip" key={attachment.id} data-testid={`compose-held-${attachment.id}`}>
           <span>{attachment.filename}</span><small>{attachment.size < 1024 ? `${attachment.size} B` : attachment.size < 1048576 ? `${(attachment.size / 1024).toFixed(1)} KB` : `${(attachment.size / 1048576).toFixed(1)} MB`}</small>
           <button aria-label={`Remove ${attachment.filename}`} data-testid={`compose-remove-held-${attachment.id}`} onClick={() => onRemoveAttachment?.(attachment.id)}>×</button>
@@ -304,7 +310,7 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
         {!heldAttachments && !mailPlatform().canSendAttachments && <p className="text-muted-foreground text-xs">Attachments can't be sent yet. <a href="https://github.com/rest-mail/rest-mail-server/issues/2212" target="_blank" rel="noreferrer">Track #2212</a>.</p>}
         {composeState?.forwardMessageId && <p>Original attachments will be preserved when forwarding.</p>}
       </div>}
-      <div className="px-4 py-1 flex items-center gap-2">
+      <div className="compose-format px-4 py-1 flex items-center gap-2">
         <Button
           variant={isHtml ? 'default' : 'ghost'}
           size="sm"
@@ -336,7 +342,7 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
       </div>
 
       {showCalendar && (
-        <div className="px-4 py-2 space-y-2 bg-muted/30 border-y">
+        <div className="compose-event px-4 py-2 space-y-2 bg-muted/30 border-y">
           <div className="flex items-center gap-2">
             <Label className="w-16 text-right text-sm text-muted-foreground">Event</Label>
             <Input value={calSummary} onChange={e => setCalSummary(e.target.value)} placeholder="Meeting title" />
@@ -377,7 +383,7 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
       )}
 
       {/* Editor */}
-      <div className="flex-1 overflow-hidden">
+      <div className="compose-editor flex-1 overflow-hidden">
         {isHtml ? (
           <RichTextEditor
             content={htmlContent}
@@ -396,7 +402,7 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
       </div>
 
       {showSchedule && (
-        <div className="px-4 py-2 space-y-1 bg-muted/30 border-t">
+        <div className="compose-later px-4 py-2 space-y-1 bg-muted/30 border-t">
           <div className="flex items-center gap-2">
             <Label htmlFor="compose-send-at" className="text-sm text-muted-foreground">Send at</Label>
             <Input
@@ -424,22 +430,23 @@ export function ComposeView({ heldAttachments, onRemoveAttachment, onPickAttachm
 
       <Separator />
       {/* Footer */}
-      {draftBccBlocked && <p className="px-4 text-xs text-muted-foreground">Bcc recipients are included when sending. The server cannot store them in a draft.</p>}
-      <div className="flex items-center justify-end gap-2 px-4 py-2">
+      {draftBccBlocked && <p className="compose-note px-4 text-xs text-muted-foreground">Bcc recipients are included when sending. The server cannot store them in a draft.</p>}
+      <div className="compose-foot flex items-center justify-end gap-2 px-4 py-2">
         {(mailPlatform().pickAttachments || onPickAttachments) && <Button data-testid="compose-attach" variant="outline" size="sm" disabled={!onPickAttachments && !mailPlatform().canSendAttachments} title="Sending attachments isn't available yet (#2212)" onClick={async () => {
           if (onPickAttachments) { onPickAttachments(); return; }
           try { const picked = await mailPlatform().pickAttachments!(); setAttachments(previous => [...previous, ...picked]); }
           catch (error) { toast.error(error instanceof Error ? error.message : 'Could not select files'); }
         }}>Attach</Button>}
+        {desktop && <Button data-testid="compose-format" variant="outline" size="sm" aria-expanded={showFormat} onClick={() => setShowFormat(!showFormat)}>Format</Button>}
         <Button variant="outline" size="sm" onClick={handleDiscard}>
           <Trash2 className="w-4 h-4 mr-1" />
           Discard
         </Button>
         <Button data-testid="compose-save" variant="outline" size="sm" onClick={() => handleSaveDraft(false)} disabled={savingDraft || attachmentsBlocked || draftBccBlocked || !!composeState?.forwardMessageId}>
           <Save className="w-4 h-4 mr-1" />
-          {savingDraft ? 'Saving...' : mailPlatform().desktop ? 'Save draft' : 'Save Draft'}
+          {savingDraft ? 'Saving...' : desktop ? 'Save draft' : 'Save Draft'}
         </Button>
-        <Button variant={showSchedule ? 'default' : 'outline'} size="sm" onClick={openSchedule} disabled={attachmentsBlocked || !!composeState?.forwardMessageId} aria-expanded={showSchedule}>
+        <Button data-testid="compose-later" variant={showSchedule ? 'default' : 'outline'} size="sm" onClick={openSchedule} disabled={attachmentsBlocked || !!composeState?.forwardMessageId} aria-expanded={showSchedule}>
           <Clock className="w-4 h-4 mr-1" />
           Send later
         </Button>

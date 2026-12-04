@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { SenderReplyTime } from '@/components/contacts/SenderReplyTime';
 import type { SealState } from '@/lib/messageSeal';
 import { trustFromStoredResults } from '@/lib/messageTrust';
+import { draftState, forwardState, replyAllState, replyState } from '@/lib/reply';
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -217,15 +218,7 @@ export function MessageViewer() {
         <p className="font-mono text-sm">// draft_message</p>
         <button
           onClick={() => {
-            startCompose({
-              to: (msg.recipients_to || []).join(', '),
-              cc: '',
-              bcc: '',
-              subject: msg.subject || '',
-              draftId: msg.id,
-              bodyHtml: msg.body_html || '',
-              bodyText: msg.body_text || '',
-            });
+            startCompose(draftState(msg));
           }}
           className="font-mono text-xs text-primary hover:underline"
         >
@@ -235,59 +228,14 @@ export function MessageViewer() {
     );
   }
 
-  const handleReply = () => {
-    const date = new Date(msg.received_at).toLocaleString();
-    const sender = msg.sender_name ? `${msg.sender_name} <${msg.sender}>` : msg.sender;
-    const quoteHtml = `<p><br></p><blockquote><p>On ${date}, ${sender} wrote:</p>${msg.body_html || `<p>${msg.body_text}</p>`}</blockquote>`;
-
-    startCompose({
-      to: msg.sender,
-      cc: '',
-      bcc: '',
-      subject: msg.subject.startsWith('Re:') ? msg.subject : `Re: ${msg.subject}`,
-      inReplyTo: msg.message_id,
-      quoteHtml,
-    });
-  };
+  const handleReply = () => startCompose(replyState(msg));
 
   const handleReplyAll = () => {
-    const date = new Date(msg.received_at).toLocaleString();
-    const sender = msg.sender_name ? `${msg.sender_name} <${msg.sender}>` : msg.sender;
-    const quoteHtml = `<p><br></p><blockquote><p>On ${date}, ${sender} wrote:</p>${msg.body_html || `<p>${msg.body_text}</p>`}</blockquote>`;
-
-    const replyTo = msg.sender;
-
     const activeAccount = accounts.find(a => a.id === activeAccountId);
-    const currentUser = activeAccount?.address || accounts[0]?.address || '';
-
-    const allRecipients = (msg.recipients_to || []).filter(addr =>
-      addr.toLowerCase() !== currentUser.toLowerCase() &&
-      addr.toLowerCase() !== msg.sender.toLowerCase()
-    );
-    const replyCc = allRecipients.join(', ');
-
-    startCompose({
-      to: replyTo,
-      cc: replyCc,
-      bcc: '',
-      subject: msg.subject.startsWith('Re:') ? msg.subject : `Re: ${msg.subject}`,
-      inReplyTo: msg.message_id,
-      quoteHtml,
-    });
+    startCompose(replyAllState(msg, activeAccount?.address || accounts[0]?.address || ''));
   };
 
-  const handleForward = () => {
-    const date = new Date(msg.received_at).toLocaleString();
-    const fwdHeader = `---------- Forwarded message ----------\nFrom: ${msg.sender}\nDate: ${date}\nSubject: ${msg.subject}\n\n`;
-    startCompose({
-      to: '',
-      cc: '',
-      bcc: '',
-      subject: msg.subject.startsWith('Fwd:') ? msg.subject : `Fwd: ${msg.subject}`,
-      forwardMessageId: mailPlatform().desktop ? msg.id : undefined,
-      quoteHtml: `<p><br></p><p>${fwdHeader.replace(/\n/g, '<br>')}</p>${msg.body_html || `<p>${msg.body_text}</p>`}`,
-    });
-  };
+  const handleForward = () => startCompose(forwardState(msg, mailPlatform().desktop === true));
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleString([], {
