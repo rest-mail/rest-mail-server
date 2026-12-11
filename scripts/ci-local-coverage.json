@@ -141,7 +141,7 @@
   },
   "test-api": {
     "Set up Node.js for generated-client drift checks": {
-      "sha256": "ca0760bdf188f61e95d1bd25a9526c4aff8204cc427ad6cf390d3f2dd6328755",
+      "sha256": "4bc10fb95bd8023e4505b5c13b4172ff37908e752848e9416870413f537dd0a8",
       "local": "Go tests"
     },
     "Set up Python": {
