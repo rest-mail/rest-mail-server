@@ -168,7 +168,7 @@ func findQueue(db *gorm.DB, id uint32) (models.OutboundQueue, error) {
 func (h *QueueHandler) getQueueEntry(r *http.Request, in queuePath) (QueueEntry, error) {
 	query, restricted := h.queueRead(r)
 	var item models.OutboundQueue
-	err := query.First(&item, in.ID).Error
+	err := query.Select(queueMetadataColumns).First(&item, in.ID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		if restricted {
 			return QueueEntry{}, errQueueOutOfScope
