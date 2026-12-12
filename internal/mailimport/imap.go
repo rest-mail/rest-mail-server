@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"sort"
 	"strings"
 	"time"
@@ -18,6 +19,7 @@ import (
 
 	rmail "github.com/rest-mail/rest-mail-server/internal/mail"
 	apitypes "github.com/rest-mail/rest-mail-server/pkg/apitypes"
+	shared "github.com/rest-mail/rest-mail-server/pkg/mailimport"
 )
 
 // IMAPOptions identifies a source account. Credentials are used only on the
@@ -32,11 +34,16 @@ type IMAPOptions struct {
 	Renamed func(FolderRename)
 }
 
+// IMAPVisit is told of one IMAP message. Its octets are not in message: RawMessage is empty,
+// and source reads them, as often as it is asked to, from a spool file that is removed when
+// the visit returns (#2107).
+type IMAPVisit func(source string, message apitypes.ImportMessageBody, octets shared.Source) error
+
 // IMAP reads all selectable source folders over implicit TLS or an explicitly
 // requested, mandatory STARTTLS upgrade. EXAMINE and BODY.PEEK keep flags and
 // source messages unchanged. The visitor receives one
 // bounded original message; rerun deduplication belongs to the destination API.
-func IMAP(ctx context.Context, options IMAPOptions, maxBytes int64, visit Visit) error {
+func IMAP(ctx context.Context, options IMAPOptions, maxBytes int64, visit IMAPVisit) error {
 	if maxBytes < 1 || maxBytes > 1<<30 {
 		return errors.New("message size limit must be between 1 byte and 1 GiB")
 	}
@@ -171,22 +178,27 @@ func IMAP(ctx context.Context, options IMAPOptions, maxBytes int64, visit Visit)
 		}
 		seen := make(map[imap.UID]bool)
 		for message := fetch.Next(); message != nil; message = fetch.Next() {
-			body, uid, err := readIMAPMessage(message, section, name, maxBytes)
+			body, uid, spool, err := readIMAPMessage(message, section, name, maxBytes)
 			if err != nil {
+				spool.remove()
 				// Close rather than drain an oversized or rejected literal.
 				abort(message)
 				return err
 			}
 			if seen[uid] || uid >= selected.UIDNext {
+				spool.remove()
 				abort(nil)
 				return errors.New("IMAP source returned duplicate or inconsistent UIDs")
 			}
 			seen[uid] = true
 			if err := ctx.Err(); err != nil {
+				spool.remove()
 				abort(nil)
 				return err
 			}
-			if err := visit(fmt.Sprintf("IMAP UID %d", uid), body); err != nil {
+			err = visit(fmt.Sprintf("IMAP UID %d", uid), body, spool.source())
+			spool.remove()
+			if err != nil {
 				abort(nil)
 				return err
 			}
@@ -225,8 +237,33 @@ func imapUnselectable(attrs []imap.MailboxAttr) bool {
 	return false
 }
 
-func readIMAPMessage(message *imapclient.FetchMessageData, section *imap.FetchItemBodySection, folder string, maxBytes int64) (apitypes.ImportMessageBody, imap.UID, error) {
+// imapSpool is one literal on disk, read from the connection once and from the file after.
+type imapSpool struct {
+	file *os.File
+	size int64
+}
+
+func (s *imapSpool) remove() {
+	if s != nil && s.file != nil {
+		name := s.file.Name()
+		_ = s.file.Close()
+		_ = os.Remove(name)
+		s.file = nil
+	}
+}
+
+// source reopens the spool from its start for each read; the visitor's reads are independent
+// of each other, and none holds the message.
+func (s *imapSpool) source() shared.Source {
+	file, size := s.file, s.size
+	return shared.Source{Size: size, Open: func() (io.ReadCloser, error) {
+		return io.NopCloser(io.NewSectionReader(file, 0, size)), nil
+	}}
+}
+
+func readIMAPMessage(message *imapclient.FetchMessageData, section *imap.FetchItemBodySection, folder string, maxBytes int64) (apitypes.ImportMessageBody, imap.UID, *imapSpool, error) {
 	body := apitypes.ImportMessageBody{Folder: folder}
+	spool := &imapSpool{}
 	var uid imap.UID
 	var flags, date, size, raw bool
 	var octets int64
@@ -253,7 +290,7 @@ func readIMAPMessage(message *imapclient.FetchMessageData, section *imap.FetchIt
 				}
 			}
 			if normalized, err := goimap.NormalizeImportFlags(body.Flags); err != nil {
-				return body, uid, fmt.Errorf("IMAP source flags: %w", err)
+				return body, uid, spool, fmt.Errorf("IMAP source flags: %w", err)
 			} else {
 				body.Flags = normalized
 			}
@@ -262,22 +299,28 @@ func readIMAPMessage(message *imapclient.FetchMessageData, section *imap.FetchIt
 		case imapclient.FetchItemDataRFC822Size:
 			octets, size = item.Size, true
 			if octets < 0 || octets > maxBytes {
-				return body, uid, errors.New("IMAP source message exceeds the size limit")
+				return body, uid, spool, errors.New("IMAP source message exceeds the size limit")
 			}
 		case imapclient.FetchItemDataBodySection:
 			if raw || item.Literal == nil || !item.MatchCommand(section) {
-				return body, uid, errors.New("IMAP source returned an unexpected message section")
+				return body, uid, spool, errors.New("IMAP source returned an unexpected message section")
 			}
-			var err error
-			body.RawMessage, err = io.ReadAll(io.LimitReader(item.Literal, maxBytes+1))
-			if err != nil || int64(len(body.RawMessage)) > maxBytes {
-				return body, uid, errors.New("IMAP source message is truncated or exceeds the size limit")
+			file, err := os.CreateTemp("", "restmail-imap-*")
+			if err != nil {
+				return body, uid, spool, errors.New("could not spool an IMAP source message")
 			}
+			spool.file = file
+			// The literal is copied in fixed-size steps, one octet past the limit at most.
+			n, err := io.Copy(file, io.LimitReader(item.Literal, maxBytes+1))
+			if err != nil || n > maxBytes {
+				return body, uid, spool, errors.New("IMAP source message is truncated or exceeds the size limit")
+			}
+			spool.size = n
 			raw = true
 		}
 	}
-	if uid == 0 || !flags || !date || !size || !raw || int64(len(body.RawMessage)) != octets {
-		return body, uid, errors.New("IMAP source returned incomplete or inconsistent message metadata")
+	if uid == 0 || !flags || !date || !size || !raw || spool.size != octets {
+		return body, uid, spool, errors.New("IMAP source returned incomplete or inconsistent message metadata")
 	}
-	return body, uid, nil
+	return body, uid, spool, nil
 }

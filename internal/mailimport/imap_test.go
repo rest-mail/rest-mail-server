@@ -22,6 +22,7 @@ import (
 	"time"
 
 	apitypes "github.com/rest-mail/rest-mail-server/pkg/apitypes"
+	shared "github.com/rest-mail/rest-mail-server/pkg/mailimport"
 )
 
 type imapSourceFixture struct {
@@ -178,10 +179,11 @@ func TestIMAPPreservesReadOnlySource(t *testing.T) {
 	f := &imapSourceFixture{raw: raw, flags: `\Seen \Answered \Flagged \Draft \Deleted $Forwarded $Junk \Recent`, count: 1}
 	options := newIMAPFixture(t, f)
 	var messages []apitypes.ImportMessageBody
-	err := IMAP(context.Background(), options, 1024, func(source string, body apitypes.ImportMessageBody) error {
+	err := IMAP(context.Background(), options, 1024, func(source string, body apitypes.ImportMessageBody, octets shared.Source) error {
 		if source != "IMAP UID 10" {
 			t.Fatalf("source identifier: %q", source)
 		}
+		body.RawMessage = readSource(t, octets)
 		messages = append(messages, body)
 		return nil
 	})
@@ -225,7 +227,7 @@ func TestIMAPRefusesLossAndBoundsReads(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			called := false
-			err := IMAP(ctx, options, tc.max, func(string, apitypes.ImportMessageBody) error { called = true; return nil })
+			err := IMAP(ctx, options, tc.max, func(string, apitypes.ImportMessageBody, shared.Source) error { called = true; return nil })
 			// Refused before its context expired: a refusal, not a stall the deadline ended.
 			if err == nil || called || ctx.Err() != nil {
 				t.Fatalf("invalid source not refused promptly: called=%t err=%v", called, err)
@@ -250,7 +252,7 @@ func TestIMAPCancellationAndVisitorFailure(t *testing.T) {
 			failure := errors.New("destination refused")
 			done := make(chan error, 1)
 			go func() {
-				done <- IMAP(ctx, options, 1024, func(string, apitypes.ImportMessageBody) error { return failure })
+				done <- IMAP(ctx, options, 1024, func(string, apitypes.ImportMessageBody, shared.Source) error { return failure })
 			}()
 			if stall {
 				select {
@@ -287,7 +289,10 @@ func TestIMAPTLSAndCredentialErrorsArePrivate(t *testing.T) {
 			} else if mode == "insecure" {
 				options.TLSConfig.InsecureSkipVerify = true
 			}
-			err := IMAP(context.Background(), options, 1024, func(string, apitypes.ImportMessageBody) error { t.Fatal("visited invalid source"); return nil })
+			err := IMAP(context.Background(), options, 1024, func(string, apitypes.ImportMessageBody, shared.Source) error {
+				t.Fatal("visited invalid source")
+				return nil
+			})
 			if err == nil || strings.Contains(err.Error(), options.Password) || strings.Contains(err.Error(), options.Username) {
 				t.Fatalf("invalid or non-private failure: %v", err)
 			}
@@ -323,7 +328,7 @@ func TestIMAPFolderNamesAreRenamedNotRefused(t *testing.T) {
 				renamed[rename.Source] = rename.Folder
 			}
 			var folders []string
-			err := IMAP(context.Background(), options, 1024, func(_ string, message apitypes.ImportMessageBody) error {
+			err := IMAP(context.Background(), options, 1024, func(_ string, message apitypes.ImportMessageBody, _ shared.Source) error {
 				folders = append(folders, message.Folder)
 				return nil
 			})
@@ -340,7 +345,7 @@ func TestIMAPEmptySourceAndChangedSnapshot(t *testing.T) {
 		t.Run(fmt.Sprint(count), func(t *testing.T) {
 			f := &imapSourceFixture{raw: "Subject: source\r\n\r\nbody", count: count}
 			calls := 0
-			err := IMAP(context.Background(), newIMAPFixture(t, f), 1024, func(string, apitypes.ImportMessageBody) error { calls++; return nil })
+			err := IMAP(context.Background(), newIMAPFixture(t, f), 1024, func(string, apitypes.ImportMessageBody, shared.Source) error { calls++; return nil })
 			if count == 0 {
 				if err != nil || calls != 0 {
 					t.Fatalf("empty source: calls=%d err=%v", calls, err)
@@ -358,7 +363,7 @@ func TestIMAPConvertedFolderMatchIsNumbered(t *testing.T) {
 	f := &imapSourceFixture{raw: "Subject: source\r\n\r\nbody", count: 1,
 		folders: "* LIST () \"/\" \"Cafe&AwE-\"\r\n* LIST () \"/\" \"Caf&AOk-\"\r\n"}
 	var got []string
-	err := IMAP(context.Background(), newIMAPFixture(t, f), 1024, func(_ string, message apitypes.ImportMessageBody) error {
+	err := IMAP(context.Background(), newIMAPFixture(t, f), 1024, func(_ string, message apitypes.ImportMessageBody, _ shared.Source) error {
 		got = append(got, message.Folder)
 		return nil
 	})
@@ -369,4 +374,18 @@ func TestIMAPConvertedFolderMatchIsNumbered(t *testing.T) {
 	if want := []string{"Cafe\u0301", "Caf\u00e9 (2)"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("imported to %q, want %q", got, want)
 	}
+}
+
+func readSource(t *testing.T, source shared.Source) []byte {
+	t.Helper()
+	reader, err := source.Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	raw, err := io.ReadAll(reader)
+	if err != nil || int64(len(raw)) != source.Size {
+		t.Fatalf("source read %d of %d octets: %v", len(raw), source.Size, err)
+	}
+	return raw
 }

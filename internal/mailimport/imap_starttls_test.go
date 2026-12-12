@@ -13,6 +13,7 @@ import (
 	"time"
 
 	apitypes "github.com/rest-mail/rest-mail-server/pkg/apitypes"
+	shared "github.com/rest-mail/rest-mail-server/pkg/mailimport"
 )
 
 func TestIMAPStartTLSPreservesReadOnlySource(t *testing.T) {
@@ -20,7 +21,8 @@ func TestIMAPStartTLSPreservesReadOnlySource(t *testing.T) {
 	f := &imapSourceFixture{startTLS: true, raw: raw, flags: `\Seen \Answered \Flagged \Draft \Recent`, count: 1}
 	options := newIMAPFixture(t, f)
 	var messages []apitypes.ImportMessageBody
-	err := IMAP(context.Background(), options, 1024, func(_ string, body apitypes.ImportMessageBody) error {
+	err := IMAP(context.Background(), options, 1024, func(_ string, body apitypes.ImportMessageBody, octets shared.Source) error {
+		body.RawMessage = readSource(t, octets)
 		messages = append(messages, body)
 		return nil
 	})
@@ -74,7 +76,7 @@ func TestIMAPStartTLSRefusesUnsafeUpgrade(t *testing.T) {
 				options.TLSConfig.InsecureSkipVerify = true
 			}
 			called := false
-			err := IMAP(context.Background(), options, 1024, func(string, apitypes.ImportMessageBody) error { called = true; return nil })
+			err := IMAP(context.Background(), options, 1024, func(string, apitypes.ImportMessageBody, shared.Source) error { called = true; return nil })
 			if err == nil || called || strings.Contains(err.Error(), options.Password) {
 				t.Fatalf("unsafe source accepted or leaked details: called=%v error=%v", called, err)
 			}
@@ -104,7 +106,9 @@ func TestIMAPStartTLSCancellationDuringUpgrade(t *testing.T) {
 			defer cancel()
 			done := make(chan error, 1)
 			go func() {
-				done <- IMAP(ctx, options, 1024, func(string, apitypes.ImportMessageBody) error { return errors.New("unexpected destination visit") })
+				done <- IMAP(ctx, options, 1024, func(string, apitypes.ImportMessageBody, shared.Source) error {
+					return errors.New("unexpected destination visit")
+				})
 			}()
 			select {
 			case <-seen:
@@ -137,7 +141,7 @@ func TestIMAPStartTLSVisitorFailure(t *testing.T) {
 	failure := errors.New("destination refused")
 	done := make(chan error, 1)
 	go func() {
-		done <- IMAP(context.Background(), options, 1024, func(string, apitypes.ImportMessageBody) error { return failure })
+		done <- IMAP(context.Background(), options, 1024, func(string, apitypes.ImportMessageBody, shared.Source) error { return failure })
 	}()
 	select {
 	case err := <-done:
