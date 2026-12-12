@@ -138,6 +138,23 @@ gateway must retain spare workers for other destinations.
 5. When the cause is fixed, retry what is waiting rather than waiting for
    each entry's backoff.
 
+### IPv6 dials fail while IPv4 works
+
+`OutboundIPv6RouteDead` fires when a gateway's IPv6 dials to MX addresses keep
+failing (at least 10 in 30 minutes, none connected) while its IPv4 dials
+connect. Mail still leaves over IPv4, so the queue does not back up; the cost is
+slower connections and a sender that receivers preferring IPv6 cannot reach that
+way. `restmail_outbound_mx_dial_attempts_total{family="ipv6"}` by `outcome`
+(`timeout`, `unreachable`, `refused`, `other`) says how the dials fail.
+`unreachable` means the node has no IPv6 route; `timeout` means a route that
+drops packets.
+
+- If the node is meant to have IPv6, fix the route (node or CNI IPv6 egress,
+  firewall) and the alert clears once an IPv6 dial connects.
+- If it is not, the gateway is IPv4-only: the alert is right that IPv6 is
+  unusable, and the fix is to give the node IPv6 egress. Do not publish AAAA
+  records for the sending host until it has it.
+
 ### One destination fails
 
 - `rate_limited`, `greylisted`, `mailbox_full`: these back off on their own

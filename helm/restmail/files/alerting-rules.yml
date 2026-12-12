@@ -169,6 +169,28 @@ groups:
           summary: "The oldest queued message is {{ $value | humanizeDuration }} old"
           description: "A pending or deferred outbound message has waited more than 6 hours. Check the queue in the admin API for the destinations that are deferring."
 
+      # A dead IPv6 route: in the last 30 minutes this gateway dialled MX
+      # addresses over IPv6 at least 10 times, none connected, and IPv4 dials
+      # did. Delivery still succeeds over IPv4 (Happy Eyeballs falls back), so
+      # nothing else notices; it shows as slower mail and, to receivers that
+      # prefer IPv6, as a sender that cannot be reached over it (#2117 AC01).
+      # A gateway with no IPv6 route at all fires this too: say so in the
+      # runbook rather than silencing it. docs/runbooks/mail-queuing-not-delivering.md
+      # (section "IPv6 dials fail while IPv4 works").
+      - alert: OutboundIPv6RouteDead
+        expr: >
+          sum by (job, instance) (increase(restmail_outbound_mx_dial_attempts_total{family="ipv6", outcome!="connected"}[30m])) >= 10
+          and
+          sum by (job, instance) (increase(restmail_outbound_mx_dial_attempts_total{family="ipv6", outcome="connected"}[30m])) == 0
+          and
+          sum by (job, instance) (increase(restmail_outbound_mx_dial_attempts_total{family="ipv4", outcome="connected"}[30m])) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Outbound IPv6 dials fail while IPv4 works"
+          description: "{{ $value | printf \"%.0f\" }} IPv6 dials to MX addresses failed in 30 minutes and none connected, while IPv4 dials connected. Mail is going out over IPv4 only. See docs/runbooks/mail-queuing-not-delivering.md, section \"IPv6 dials fail while IPv4 works\"."
+
       # A process could not reach the database (#1579): connections refused,
       # dropped or timed out, not queries the database answered with an error.
       - alert: DatabaseConnectionErrors
