@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -677,13 +680,13 @@ func TestUnitDuplicate_InvalidJSON(t *testing.T) {
 }
 
 func TestUnitDuplicate_WebhookOnly_LogsWebhookDestination(t *testing.T) {
-	// Use a non-routable URL so no actual HTTP call succeeds (the goroutine will
-	// fail silently, which is fine for this test).
-	cfg := json.RawMessage(`{"webhook_url": "http://192.0.2.1:9999/hook"}`)
-	f, err := NewDuplicate(cfg)
-	if err != nil {
-		t.Fatalf("NewDuplicate: %v", err)
-	}
+	// The copy is delivered before the filter logs, so the receiver is a local
+	// server that accepts it (#2107 AC02).
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+	}))
+	defer srv.Close()
+	f := newCappedDuplicate(t, srv.URL, 1<<20)
 
 	result, err := f.Execute(context.Background(), unitEmail())
 	if err != nil {
@@ -691,6 +694,9 @@ func TestUnitDuplicate_WebhookOnly_LogsWebhookDestination(t *testing.T) {
 	}
 	if result.Action != pipeline.ActionContinue {
 		t.Errorf("expected ActionContinue, got %q", result.Action)
+	}
+	if result.Log.Result != "pass" {
+		t.Errorf("expected pass for a delivered copy, got %q", result.Log.Result)
 	}
 	if !strings.Contains(result.Log.Detail, "webhook:") {
 		t.Errorf("expected log detail to mention webhook, got %q", result.Log.Detail)
