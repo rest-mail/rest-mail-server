@@ -480,8 +480,20 @@ class Api:
     def __init__(self, base: str, ca: str = ""):
         self.base = base.rstrip("/")
         self.context = ssl.create_default_context(cafile=ca or None) if base.startswith("https:") else None
+        # Set for an install whose session this Api speaks for: called with the
+        # refresh token in hand, and returns a fresh access token.
+        self.refresh = None
 
     def call(self, method: str, path: str, body: dict | None = None, token: str = "") -> tuple[int, dict]:
+        status, answer = self._call(method, path, body, token)
+        if (status == 401 and token and self.refresh is not None
+                and (answer.get("error") or {}).get("code") == "invalid_or_expired_token"):
+            # A cluster run outlives one access token (JWT_ACCESS_EXPIRY defaults
+            # to 15m): refresh once and repeat the step that met the expiry.
+            status, answer = self._call(method, path, body, self.refresh())
+        return status, answer
+
+    def _call(self, method: str, path: str, body: dict | None = None, token: str = "") -> tuple[int, dict]:
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(self.base + path, data=data, method=method)
         if data is not None:
@@ -691,6 +703,7 @@ def bootstrap_session(api: "Api", cluster: "Cluster") -> tuple[str, str]:
     if status != 200 or answer.get("data", {}).get("setup_required"):
         raise StepFailed(f"full sign-in answered {status}: setup_required "
                          f"{answer.get('data', {}).get('setup_required')!r}")
+    api.refresh_token = answer["data"].get("refresh_token", "")
     return answer["data"]["access_token"], address
 
 
@@ -910,8 +923,10 @@ class Stages:
     def admin_sign_in(self) -> str:
         token, address = bootstrap_session(self.need_api(), self.cluster)
         self.state["token"] = token
+        self.state["refresh_token"] = self.need_api().refresh_token
         self.state["domain"] = address.split("@", 1)[1]
         self.state["admin"] = address
+        self.need_api().refresh = self.refreshed_session
         return f"admin={address},session=full"
 
     def mailbox(self) -> str:
@@ -1329,6 +1344,20 @@ class Stages:
                 time.sleep(2)
             self.api = api
         return self.api
+
+    def refreshed_session(self) -> str:
+        """A live access token from the refresh token the session started with."""
+        if not self.state.get("refresh_token"):
+            raise StepFailed("needs a refresh token from the admin sign-in")
+        status, answer = self.need_api()._call("POST", "/api/v1/auth/refresh",
+                                              {"refresh_token": self.state["refresh_token"]})
+        data = answer.get("data") or {}
+        if status != 200 or not data.get("access_token"):
+            raise StepFailed(f"POST /api/v1/auth/refresh answered {status}: {json.dumps(answer)[:200]}")
+        self.state["token"] = data["access_token"]
+        if data.get("refresh_token"):
+            self.state["refresh_token"] = data["refresh_token"]
+        return self.state["token"]
 
     def need(self, key: str):
         if key not in self.state:
