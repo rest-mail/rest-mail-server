@@ -27,6 +27,7 @@ func TestQueueEntryTargetsSurviveRepeatedCoverageWithoutOtherFixtures(t *testing
 	}
 	router := chi.NewRouter()
 	handlers.NewQueueHandler(database).Register(endpoint.Routes{Router: router, Registry: endpoint.NewRegistry()}, handlers.QueueRouteChecks{
+		Read: endpoint.Middleware{Wrap: func(next http.Handler) http.Handler { return next }},
 		At: func(string) endpoint.Middleware {
 			return endpoint.Middleware{Wrap: func(next http.Handler) http.Handler { return next }}
 		},

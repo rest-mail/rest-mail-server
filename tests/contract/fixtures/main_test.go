@@ -72,6 +72,7 @@ func retry(t *testing.T, db *gorm.DB, id uint) int {
 	t.Helper()
 	router := chi.NewRouter()
 	handlers.NewQueueHandler(db).Register(endpoint.Routes{Router: router, Registry: endpoint.NewRegistry()}, handlers.QueueRouteChecks{
+		Read: endpoint.Middleware{Wrap: func(next http.Handler) http.Handler { return next }},
 		At: func(string) endpoint.Middleware {
 			return endpoint.Middleware{Wrap: func(next http.Handler) http.Handler { return next }}
 		},
