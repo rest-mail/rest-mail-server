@@ -18,7 +18,7 @@ type Request func(context.Context, string, string, io.Reader) (*http.Response, e
 
 func Post(ctx context.Context, request Request, account uint32, session string, message Message) (Result, int, error) {
 	var zero Result
-	body, err := json.Marshal(message)
+	body, err := NewBody(message)
 	if err != nil {
 		return zero, 0, errors.New("could not encode the import")
 	}
@@ -26,7 +26,7 @@ func Post(ctx context.Context, request Request, account uint32, session string, 
 	if session != "" {
 		target += "?import_session=" + url.QueryEscape(session)
 	}
-	response, err := request(ctx, http.MethodPost, target, bytes.NewReader(body))
+	response, err := request(ctx, http.MethodPost, target, body)
 	if err != nil {
 		return zero, 0, errors.New("the import request failed")
 	}
