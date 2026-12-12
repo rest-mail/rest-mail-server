@@ -1,0 +1,57 @@
+# promtool proof that OutboundIPv6RouteDead fires for a dead IPv6 route and is
+# quiet otherwise (#2117 AC01). Three gateways, 2 dials a minute each way:
+#   dead:    IPv6 dials time out, IPv4 connects: fires.
+#   healthy: IPv6 and IPv4 both connect: quiet.
+#   no-v4:   IPv6 dials fail and IPv4 does not connect either (a wider outage,
+#            QueueErrorRateHigh's business): quiet.
+rule_files:
+  - alert-rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv6",outcome="timeout",job="smtp-gateway",instance="dead"}'
+        values: '0+2x60'
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv6",outcome="connected",job="smtp-gateway",instance="dead"}'
+        values: '0x60'
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv4",outcome="connected",job="smtp-gateway",instance="dead"}'
+        values: '0+2x60'
+    alert_rule_test:
+      # 10 failures accrue by 5m; the condition then holds for 15m.
+      - eval_time: 10m
+        alertname: OutboundIPv6RouteDead
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: OutboundIPv6RouteDead
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: smtp-gateway
+              instance: dead
+            exp_annotations:
+              summary: "Outbound IPv6 dials fail while IPv4 works"
+              description: '60 IPv6 dials to MX addresses failed in 30 minutes and none connected, while IPv4 dials connected. Mail is going out over IPv4 only. See docs/runbooks/mail-queuing-not-delivering.md, section "IPv6 dials fail while IPv4 works".'
+  - interval: 1m
+    input_series:
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv6",outcome="timeout",job="smtp-gateway",instance="healthy"}'
+        values: '0x60'
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv6",outcome="connected",job="smtp-gateway",instance="healthy"}'
+        values: '0+2x60'
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv4",outcome="connected",job="smtp-gateway",instance="healthy"}'
+        values: '0+2x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: OutboundIPv6RouteDead
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv6",outcome="timeout",job="smtp-gateway",instance="no-v4"}'
+        values: '0+2x60'
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv6",outcome="connected",job="smtp-gateway",instance="no-v4"}'
+        values: '0x60'
+      - series: 'restmail_outbound_mx_dial_attempts_total{family="ipv4",outcome="connected",job="smtp-gateway",instance="no-v4"}'
+        values: '0x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: OutboundIPv6RouteDead
+        exp_alerts: []
