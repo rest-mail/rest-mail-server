@@ -155,9 +155,7 @@ func runImportMail(ctx context.Context, mode string, args []string, token string
 			if statErr != nil || !info.Mode().IsRegular() {
 				err = errors.New("mbox source must be a regular file")
 			} else {
-				err = mailimport.Mbox(ctx, file, *folder, *format, *limit, func(source string, message apitypes.ImportMessageBody) error {
-					return visit(source, message, shared.BytesSource(message.RawMessage))
-				})
+				err = shared.MboxSource(ctx, func() (io.ReadSeekCloser, error) { return os.Open(*path) }, *folder, *format, *limit, visit)
 			}
 			closeErr := file.Close()
 			if err == nil {
