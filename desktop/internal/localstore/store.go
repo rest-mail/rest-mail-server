@@ -527,28 +527,39 @@ func (store *Store) RestartScan(ctx context.Context, folder string) error {
 	return err
 }
 
+// previewLength is how many characters of a message a list carries: enough for the
+// first line of a row and for the sentence that asks something.
+const previewLength = 600
+
+// previewSQL reads that start from messages m and bodies b. Mail without plain text
+// falls back to the words of its HTML. It takes previewLength twice.
+const previewSQL = `CASE WHEN trim(coalesce(b.text,''),char(9,10,13,32))<>'' THEN substr(b.text,1,?) ELSE substr(m.search_body,1,?) END`
+
+// List returns one folder's messages, newest first. Each carries the start of its
+// text when that text is cached; the whole body comes from Get.
 func (store *Store) List(ctx context.Context, folder string, before int64, limit int) ([]apitypes.Message, bool, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
-	rows, err := store.reader.QueryContext(ctx, `SELECT metadata FROM messages WHERE folder=? AND (?=0 OR id<?)
+	rows, err := store.reader.QueryContext(ctx, `SELECT metadata,`+previewSQL+` FROM messages m LEFT JOIN bodies b ON b.message_id=m.id WHERE folder=? AND (?=0 OR id<?)
  AND coalesce(json_extract(metadata,'$.imap_deleted'),0)=0
  AND (json_extract(metadata,'$.snoozed_until') IS NULL OR unixepoch(json_extract(metadata,'$.snoozed_until'))<=unixepoch('now'))
- ORDER BY id DESC LIMIT ?`, folder, before, before, limit+1)
+ ORDER BY id DESC LIMIT ?`, previewLength, previewLength, folder, before, before, limit+1)
 	if err != nil {
 		return nil, false, err
 	}
 	defer rows.Close()
 	result := []apitypes.Message{}
 	for rows.Next() {
-		var metadata string
+		var metadata, preview string
 		var message apitypes.Message
-		if err = rows.Scan(&metadata); err != nil {
+		if err = rows.Scan(&metadata, &preview); err != nil {
 			return nil, false, err
 		}
 		if err = json.Unmarshal([]byte(metadata), &message); err != nil {
 			return nil, false, err
 		}
+		message.BodyText = strings.TrimSpace(preview)
 		result = append(result, message)
 	}
 	more := len(result) > limit

@@ -25,6 +25,8 @@ interface MailState {
 
   // Search
   searchQuery: string;
+  /** The folder the current search looks in; '' looks in all of them. */
+  searchFolder: string;
   searchResults: MessageSummary[] | null;
   isSearching: boolean;
 
@@ -54,7 +56,7 @@ interface MailState {
   applyThreadSnooze: (mailboxId: number, threadId: string, until: string | null) => void;
   removeAccount: (accountId: number) => Promise<void>;
   refresh: () => Promise<void>;
-  searchMessages: (query: string) => Promise<void>;
+  searchMessages: (query: string, folder?: string) => Promise<void>;
   clearSearch: () => void;
   showWaiting: () => Promise<void>;
   loadMoreWaiting: () => Promise<void>;
@@ -76,6 +78,7 @@ export const useMailStore = create<MailState>((set, get) => ({
   hasMore: false,
   cursor: null,
   searchQuery: '',
+  searchFolder: '',
   searchResults: null,
   isSearching: false,
   ...noWaitingView,
@@ -263,8 +266,8 @@ export const useMailStore = create<MailState>((set, get) => ({
     if (get().waitingMessages) await get().showWaiting();
   },
 
-  searchMessages: async (query: string) => {
-    const { activeAccountId, activeFolder } = get();
+  searchMessages: async (query, folder = get().activeFolder) => {
+    const { activeAccountId } = get();
     if (!activeAccountId) return;
 
     if (!query.trim()) {
@@ -272,9 +275,9 @@ export const useMailStore = create<MailState>((set, get) => ({
       return;
     }
 
-    set({ searchQuery: query, isSearching: true, ...noWaitingView });
+    set({ searchQuery: query, searchFolder: folder, isSearching: true, ...noWaitingView });
     try {
-      const resp = await api.searchMessages(activeAccountId, query, activeFolder);
+      const resp = await api.searchMessages(activeAccountId, query, folder);
       set({ searchResults: resp.data, isSearching: false });
     } catch (err) {
       set({ isSearching: false });

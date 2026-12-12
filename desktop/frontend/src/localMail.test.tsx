@@ -10,7 +10,7 @@ import { createDesktopTransport } from './transport';
 beforeEach(() => {
   vi.clearAllMocks();
   useAuthStore.setState({ isAuthenticated: true });
-  useMailStore.setState({ activeAccountId: 1, activeFolder: 'INBOX', searchQuery: 'cafe', searchResults: [], selectMessage: vi.fn().mockResolvedValue(undefined) });
+  useMailStore.setState({ activeAccountId: 1, activeFolder: 'INBOX', searchQuery: 'cafe', searchFolder: 'INBOX', searchResults: [], selectMessage: vi.fn().mockResolvedValue(undefined) });
   vi.mocked(Call.ByName).mockResolvedValue({ account_id: 1, messages: 10, bodies: 8, bytes: 5242880, complete: false, offline: true });
 });
 
@@ -24,15 +24,13 @@ describe('local SQLite mail UI', () => {
     const { container } = render(<div>{highlightedSnippet('<script>⟦café⟧ & text')}</div>);
     expect(container.querySelector('script')).toBeNull(); expect(container.querySelector('mark')?.textContent).toBe('café'); expect(container.textContent).toContain('<script>');
   });
-  it('shows offline availability, source labels and safely highlighted ranked snippets', async () => {
+  it('shows offline availability and source labels, and passes better search results on', async () => {
     render(<LocalMailStatus />);
     await screen.findByTestId('local-mail-status');
-    expect(screen.getByTestId('local-mail-status').textContent).toContain('Offline — synced mail available');
+    expect(screen.getByTestId('local-mail-status').textContent).toContain('Offline. Showing saved mail.');
     const detail: IndexResponse = { path: '/api/v1/accounts/1/search?q=cafe&folder=INBOX', source: 'local', offline: true, result: { data: [{ id: 1, subject: 'Café notes', snippet: '⟦café⟧ <script>', source: 'local' } as never] } };
     fireEvent(window, new CustomEvent('desktop:index-response', { detail }));
-    expect(document.querySelector('.desktop-local-snippets mark')?.textContent).toBe('café'); expect(document.querySelector('.desktop-local-snippets script')).toBeNull();
-    fireEvent.click(screen.getByText('Café notes'));
-    expect(useMailStore.getState().selectMessage).toHaveBeenCalledWith(1);
+    expect(screen.getByTestId('local-mail-status').dataset.offline).toBe('true');
     fireEvent(window, new CustomEvent('desktop:index-response', { detail: { ...detail, source: 'local+server' } }));
     expect(useMailStore.getState().searchResults?.[0].id).toBe(1);
   });

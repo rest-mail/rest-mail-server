@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@wailsio/runtime', () => ({ Call: { ByName: vi.fn().mockResolvedValue(undefined) } }));
 import { Call } from '@wailsio/runtime';
+import { toast } from 'sonner';
 import { tabs } from './tabs';
 import { useAuthStore } from '@webmail/stores/authStore';
 import { useUIStore } from '@webmail/stores/uiStore';
@@ -110,6 +111,15 @@ describe('native mail integration', () => {
     expect(JSON.stringify(vi.mocked(Call.ByName).mock.calls)).not.toContain('PRIVATE');
     for (const data of [{ message_id: 42, folder: 'Sent' }, { message_id: -1 }, { message_id: 'bad' }, {}]) expect(notificationMetadata({ type: 'new_message', data })).toBeNull();
     expect(notificationMetadata({ type: 'folder_update', data: {} })).toBeNull();
+    stop();
+  });
+  it('takes a refused notification permission as an answer, without an error or a summary', async () => {
+    const error = vi.spyOn(toast, 'error');
+    vi.mocked(Call.ByName).mockImplementation(((method: string) => method === 'main.Native.RequestNotificationPermission' ? Promise.reject(new Error('Notifications are not allowed for this application')) : Promise.resolve(true)) as never);
+    const stop = installNative({ on: () => () => {}, emit: vi.fn() }, 'main');
+    await Promise.resolve(); await Promise.resolve();
+    expect(error).not.toHaveBeenCalled();
+    expect(Call.ByName).not.toHaveBeenCalledWith('main.Native.UnreadSummary', expect.anything());
     stop();
   });
   it('counts startup unread only after folders load and permission resolves, once per sign-in', async () => {

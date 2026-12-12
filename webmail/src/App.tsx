@@ -27,7 +27,7 @@ import { handleThreadSnoozeEvent } from '@/lib/threadSnooze';
 import { useNotifications } from '@/hooks/useNotifications';
 import { mailPlatform } from '@/platform';
 
-function App({ loginPage, showToasts = true }: { loginPage?: React.ReactNode; showToasts?: boolean }) {
+function App({ loginPage, shell, showToasts = true }: { loginPage?: React.ReactNode; shell?: React.ReactNode; showToasts?: boolean }) {
   const { user, setupRequired, acceptSession, isAuthenticated, sessionChecked, checkSession, logout } = useAuthStore();
   const { startCompose } = useUIStore();
   const { accounts, refresh, loadFolders } = useMailStore();
@@ -109,7 +109,7 @@ function App({ loginPage, showToasts = true }: { loginPage?: React.ReactNode; sh
   const content = !isAuthenticated ? (
     loginPage ?? <LoginPage />
   ) : (
-    <MailApp />
+    shell ?? <MailApp />
   );
   return (
     <AccountAccess apiBase="/api/v1" email={user?.email} steps={setupRequired}

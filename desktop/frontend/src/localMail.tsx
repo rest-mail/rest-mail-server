@@ -54,7 +54,7 @@ export function LocalMailStatus() {
       const state = useMailStore.getState();
       const path = new URL(answer.path, 'https://desktop.invalid');
       const match = path.pathname.match(/^\/api\/v1\/accounts\/(\d+)\/search$/);
-      if (match && Number(match[1]) === state.activeAccountId && path.searchParams.get('q') === state.searchQuery && (path.searchParams.get('folder') ?? '') === state.activeFolder) {
+      if (match && Number(match[1]) === state.activeAccountId && path.searchParams.get('q') === state.searchQuery && (path.searchParams.get('folder') ?? '') === (state.searchFolder ?? '')) {
         setAnswer(answer);
         if (answer.source === 'local+server' && answer.result?.data) useMailStore.setState({ searchResults: answer.result.data, isSearching: false });
       }
@@ -65,9 +65,8 @@ export function LocalMailStatus() {
   if (!signedIn || !status) return null;
   const offline = status.offline || answer?.offline;
   const source = answer?.source === 'local+server' ? 'Local index + server' : 'Local index';
-  return <aside className="desktop-local-status" aria-label="Local mail index" data-testid="local-mail-status">
-    <span role="status">{offline ? 'Offline — synced mail available' : query ? source : 'Local mail'} · {status.bodies.toLocaleString()}/{status.messages.toLocaleString()} messages cached{!status.complete && ' · indexing'}</span>
-    {query && !!answer?.result?.data?.length && <details className="desktop-local-snippets"><summary>Ranked matches &amp; highlighted snippets</summary><ol>{answer.result.data.map(hit => <li key={hit.id}><button onClick={() => { void useMailStore.getState().selectMessage(hit.id); }}><strong>{hit.subject || '(no subject)'}</strong><small>{hit.source === 'server' ? 'Server' : 'Local index'}</small><span>{highlightedSnippet(hit.snippet ?? '')}</span></button></li>)}</ol></details>}
+  return <aside className="desktop-local-status" data-offline={offline ? true : undefined} aria-label="Local mail index" data-testid="local-mail-status">
+    <span role="status">{offline ? 'Offline. Showing saved mail.' : query ? source : status.complete ? `${status.bodies.toLocaleString()} of ${status.messages.toLocaleString()} saved here` : `Saving ${status.bodies.toLocaleString()} of ${status.messages.toLocaleString()}`}</span>
   </aside>;
 }
 
@@ -75,5 +74,5 @@ export function LocalStorageSettings() {
   const status = useIndexStatus();
   const [notice, setNotice] = useState('');
   if (!status) return null;
-  return <section className="desktop-local-settings" aria-label="Local mail storage" data-testid="local-store-settings"><strong>Local mail storage</strong><p>{formatBytes(status.bytes)} on this device</p><p>{status.bodies.toLocaleString()} of {status.messages.toLocaleString()} messages available offline.</p><button onClick={() => { void localMail.reindex(status.account_id).then(() => setNotice('Reindex started. Cached mail stays available.')).catch(() => setNotice('Could not restart indexing.')); }}>Reindex mail</button><small role="status">{notice}</small></section>;
+  return <section className="rm-set" aria-label="Local mail storage" data-testid="local-store-settings"><h2>Offline mail</h2><div className="rm-set-line"><div className="rm-set-note">{formatBytes(status.bytes)} on this computer. You can read {status.bodies.toLocaleString()} of {status.messages.toLocaleString()} messages offline.<small role="status">{notice}</small></div><button className="rm-chip-button" onClick={() => { void localMail.reindex(status.account_id).then(() => setNotice('Reindex started. Cached mail stays available.')).catch(() => setNotice('Could not restart indexing.')); }}>Reindex mail</button></div></section>;
 }

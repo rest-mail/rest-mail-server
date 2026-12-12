@@ -6,8 +6,8 @@ receives identity and setup state, never access or refresh tokens.
 
 ## Direct IMAP and SMTP accounts
 
-Choose **IMAP and SMTP** from the desktop's existing Add account control, or
-**Use IMAP and SMTP instead** on the sign-in screen. Go verifies both servers
+Choose **Any other mail** under **Settings → Add an account**, or **Use an IMAP
+account instead** on the sign-in screen. Go verifies both servers
 before saving the account. IMAP supports implicit TLS (default 993) and mandatory
 STARTTLS (default 143); SMTP supports mandatory STARTTLS (default 587) and
 implicit TLS (default 465), with AUTH PLAIN or LOGIN only after verified TLS.
@@ -101,14 +101,30 @@ frontend dependencies with pnpm.
 
 ## Desktop layout and typography
 
-The title bar keeps REST Mail's brand beside the macOS window controls and provides
-two layout choices: three columns, or a message list above the reader. The two
-adjacent pane toggles show or hide folders and the reader. With the reader hidden,
-opening a message uses a full-pane reader with **Back to messages**, keeping message
-navigation separate from draft tabs. These controls also appear with checkmarks in
-the native **View** menu: **⌘⌥1/2** select a layout, **⌘⌥S** toggles folders, and
-**⌘⌥R** toggles the reader. Drag the message list's lower-right resize grip to
-adjust its width in columns or its height in the stacked layout.
+The **View** button in the title bar and the native **View** menu offer four layouts.
+**Appearance** shows a small picture of the last two beside the normal one.
+
+| Layout | Shortcut | What it is |
+| --- | --- | --- |
+| Three columns | ⌘⌥1 | Folders, the message list, and the open message. A brace joins the selected row to its message. |
+| List above reader | ⌘⌥2 | The same parts, with the brace lying on its side. |
+| Turns | ⌘⌥3 | The Inbox as a board: conversations that wait for you, and conversations where you wait for somebody else. |
+| Night desk | ⌘⌥4 | A dark list for the keyboard, with a command box on ⌘K. |
+
+**⌘⌥S** shows or hides folders and **⌘⌥R** shows or hides the reader in the first two
+layouts. With the reader hidden, opening a message uses a full-pane reader with
+**Back to messages**, keeping message navigation separate from draft tabs. Drag the
+brace, or focus it and use the arrow keys, to resize the message list.
+
+Turns puts a conversation in **Your turn** when its newest message is from a person,
+arrived in the last 30 days, and is unread, asks a question, or has a due date.
+**No reply needed** takes one off the board; that choice is kept on this device
+only. The quick answer box sends plain text. **Open full editor** has attachments,
+formatting and scheduled sending.
+
+Every screen reads its colours, type and corners from the same `--d-*` properties in
+`frontend/src/appearance/tokens.ts`, which are worked out from the chosen theme. A
+screen must not name a colour of its own.
 
 Layout, pane visibility, and separate split sizes are saved in localStorage per
 server host and signed-in email. No account settings are changed. The desktop-only
@@ -119,23 +135,21 @@ corner radius, and the theme's type scale. Shared webmail does not import these
 styles, fonts, or preferences.
 
 The default window is 1200×800, with a 1000×720 native content minimum (1000×754
-including the macOS title-bar inset). Sign-in and setup
-use a fixed brace composition measured from the approved sign-in capture: 70px
-vertical overhang, 24px side gaps, and 160px-wide braces. The SVG path's inset
-makes the visible overhang approximately 65px. Braces track the sheet's height,
-not the window; resizing changes only the empty space outside the composition.
-At least 32px of outer padding surrounds the composition. Taller setup or error
-states scroll as one block without shrinking the braces. Sign-in uses a compact
-48px logo and the same type scale as the mailbox.
+including the macOS title-bar inset). Sign-in
+uses a fixed brace composition: 70px vertical overhang, 24px side gaps, and
+160px-wide braces. Braces track the form's height, not the window; resizing changes
+only the empty space outside the composition. At least 32px of outer padding
+surrounds it. Taller error states scroll as one block without shrinking the braces.
+First-run setup lists its steps beside the current one.
 
 ## Import from Thunderbird
 
-Choose **File → Import from Thunderbird…** (⇧⌘I on macOS), or open the
-sidebar's **More tools → Import from Thunderbird…**. Select a detected profile,
+Choose **File → Import from Thunderbird…** (⇧⌘I on macOS), or open
+**Settings → Import mail**. Select a detected profile,
 the source accounts and folders to copy, and a destination REST Mail account.
 Use the folder filter to find a specific folder in a large profile.
 Direct IMAP accounts cannot be import destinations. Thunderbird should be quit
-first; the sheet warns when it detects a running Thunderbird process. An IMAP
+first; the page warns when it detects a running Thunderbird process. An IMAP
 cache contains only messages Thunderbird has downloaded for offline use.
 
 Profiles are discovered from `~/Library/Thunderbird/profiles.ini` on macOS,
@@ -253,7 +267,7 @@ Cached folders, headers and original bodies remain readable without a connection
 the status strip explicitly shows offline availability. Existing keychain account
 identity permits offline startup, without persisting access tokens.
 
-Settings beside Appearance shows the active account's database/WAL/SHM size,
+**Settings → Account** shows the active account's database/WAL/SHM size,
 cached-message count and a reindex action. Sign-out offers deletion or retention
 of local account data; account removal deletes its database and sidecars.
 MCP exposes `local_search` (`query`, optional `account_id`/`folder`),

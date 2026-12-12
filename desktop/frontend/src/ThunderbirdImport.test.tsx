@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 vi.mock('@wailsio/runtime', () => ({ Call: { ByName: vi.fn() }, Events: { On: vi.fn(), Emit: vi.fn() } }));
+vi.mock('./About', () => ({ AboutRelease: () => null }));
 import { Call } from '@wailsio/runtime';
 import { ThunderbirdImport, ThunderbirdImportSheet, formatImportBytes, type ImportCatalog, type ImportProgress } from './ThunderbirdImport';
 import { useMailStore } from '@webmail/stores/mailStore';
@@ -36,16 +37,16 @@ describe('Thunderbird import sheet', () => {
     expect(screen.queryByText('BRING YOUR MAIL WITH YOU')).toBeNull();
     expect(screen.getByText('→ Archive/2024')).toBeTruthy();
     expect((screen.getByTestId('thunderbird-start') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText('0 folders selected')).toBeTruthy();
+    expect(screen.getByTestId('thunderbird-start').textContent).toBe('Pick a folder');
     expect(screen.queryByRole('option', { name: 'imap@example.test' })).toBeNull();
   });
 
   it('selects folders and starts a background import with only native identity inputs', async () => {
     vi.mocked(Call.ByName).mockResolvedValueOnce({ ...catalog, scanning: true });
     render(<ThunderbirdImportSheet onClose={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Select all' }));
-    expect(screen.getByText('2 folders selected')).toBeTruthy();
-    expect(screen.getByText('3 messages · 3.0 KB')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Pick all' }));
+    expect(screen.getByTestId('thunderbird-start').textContent).toBe('Import 2 folders');
+    expect(screen.getByTestId('thunderbird-total').textContent).toBe('3messages, 3.0 KB');
     fireEvent.click(screen.getByTestId('thunderbird-start'));
     await screen.findByText('Importing your mail');
     expect(Call.ByName).toHaveBeenCalledWith('main.Imports.Start', { profile_id: 'sample', folders: catalog.profiles[0].folders.map(folder => folder.id), account_id: 7 });
@@ -55,7 +56,7 @@ describe('Thunderbird import sheet', () => {
     expect(await screen.findByText('Import cancelled')).toBeTruthy();
     expect(Call.ByName).toHaveBeenCalledWith('main.Imports.Status', true);
     expect(screen.getByRole('button', { name: 'Import again' })).toBeTruthy();
-    expect(screen.getByText(/existing copies are skipped by the server/)).toBeTruthy();
+    expect(screen.getByText(/Mail that is already there is skipped/)).toBeTruthy();
   });
 
   it('reopens saved selections and shows duplicate, failure and expunged summaries', async () => {
@@ -63,7 +64,7 @@ describe('Thunderbird import sheet', () => {
     render(<ThunderbirdImportSheet onClose={vi.fn()} />);
     await screen.findByText('Previous import interrupted');
     expect((screen.getByTestId('thunderbird-folder-Mail/Local Folders/Inbox') as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText('1 expunged skipped')).toBeTruthy();
+    expect(screen.getByText('1 deleted skipped')).toBeTruthy();
     expect(screen.getByText(/Server refused message/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Import again' })).toBeTruthy();
   });
@@ -82,8 +83,8 @@ describe('Thunderbird import sheet', () => {
     await screen.findByText('→ Archive/2024');
     fireEvent.change(screen.getByLabelText('Find Thunderbird folders'), { target: { value: '2024' } });
     expect(screen.queryByTestId('thunderbird-folder-Mail/Local Folders/Inbox')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Select matching' }));
-    expect(screen.getByText('1 folder selected')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Pick matching' }));
+    expect(screen.getByTestId('thunderbird-start').textContent).toBe('Import 1 folder');
     fireEvent.click(screen.getByTestId('thunderbird-start'));
     await screen.findByText('Importing your mail');
     expect(Call.ByName).toHaveBeenCalledWith('main.Imports.Start', { profile_id: 'sample', folders: ['Mail/Local Folders/Archives.sbd/2024'], account_id: 7 });
@@ -91,10 +92,11 @@ describe('Thunderbird import sheet', () => {
 
   it('observes an import started by MCP while the sheet is already open', async () => {
     render(<ThunderbirdImportSheet onClose={vi.fn()} />);
-    await screen.findByText('0 folders selected');
+    await waitFor(() => expect(screen.getByTestId('thunderbird-start').textContent).toBe('Pick a folder'));
+    await screen.findByText('→ Archive/2024');
     current = { ...idle, state: 'running', selection: { profile_id: 'sample', folders: ['Mail/Local Folders/Archives.sbd/2024'], account_id: 7 }, total_bytes: 2048, total_messages: 1 };
     await waitFor(() => expect(screen.getByText('Importing your mail')).toBeTruthy(), { timeout: 2000 });
-    expect(screen.getByText('1 folder selected')).toBeTruthy();
+    expect(screen.getByTestId('thunderbird-total').textContent).toBe('1message, 2.0 KB');
   });
 
   it('opens from desktop action and closes without cancelling background work', async () => {
@@ -102,7 +104,7 @@ describe('Thunderbird import sheet', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent(window, new Event('desktop:import-thunderbird'));
     await screen.findByRole('dialog', { name: 'Import from Thunderbird' });
-    fireEvent.click(screen.getByRole('button', { name: 'Close import sheet' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to mail' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(Call.ByName).not.toHaveBeenCalledWith('main.Imports.Status', true);
   });

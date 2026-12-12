@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { fontFamilies, fontStack, type FontFamily } from './fonts';
 import { builtInThemes, contrast, contrastInk, defaultTheme, themeByName, type Shape, type Theme, type Typefaces } from './themes';
+import { surfaceTokens, tokenProperties } from './tokens';
 
 export interface Overrides { accent?: string; display?: FontFamily; ui?: FontFamily; reading?: FontFamily; mono?: FontFamily; radius?: number; density?: number }
 export interface RemixSpec { colours: string; typefaces: string; shape: string; overrides: Overrides }
@@ -51,19 +52,21 @@ export function resolveTheme(spec: RemixSpec): Theme {
 }
 
 export function themeProperties(theme: Theme): Record<string, string> {
+  const surface = surfaceTokens(theme);
   const colours = Object.fromEntries(Object.entries(theme.colours).map(([key, value]) => [`--theme-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}`, value]));
   return {
-    ...colours, '--theme-texture': theme.texture,
+    ...colours, ...tokenProperties(theme), '--theme-texture': theme.texture,
     '--theme-display': fontStack(theme.fonts.display), '--desktop-font': fontStack(theme.fonts.ui), '--theme-reading': fontStack(theme.fonts.reading), '--desktop-mono': fontStack(theme.fonts.mono),
     '--radius': `${theme.shape.radius}px`, '--desktop-row-height': `${theme.shape.density}px`, '--theme-scale': String(theme.shape.scale),
     '--desktop-caption': `${11 * theme.shape.scale}px`, '--desktop-small': `${12 * theme.shape.scale}px`, '--desktop-body': `${13 * theme.shape.scale}px`, '--desktop-title': `${15 * theme.shape.scale}px`, '--desktop-heading': `${22 * theme.shape.scale}px`,
     '--ink': theme.colours.ink, '--deep': theme.colours.selection, '--signal': theme.colours.accent, '--mist': theme.colours.sidebarMuted,
     '--sheet': theme.colours.sheet, '--well': theme.colours.list, '--hair': `color-mix(in srgb, ${theme.colours.border} 30%, ${theme.colours.sheet})`,
-    '--foreground': theme.colours.ink, '--background': theme.colours.reader, '--card': theme.colours.sheet, '--card-foreground': theme.colours.ink,
-    '--primary': theme.colours.selection, '--primary-foreground': theme.colours.selectionInk, '--border': theme.colours.border, '--input': theme.colours.border,
-    '--muted': theme.colours.list, '--muted-foreground': theme.colours.muted, '--secondary': theme.colours.list, '--secondary-foreground': theme.colours.ink,
-    '--popover': theme.colours.sheet, '--popover-foreground': theme.colours.ink, '--accent': theme.colours.selection, '--accent-foreground': theme.colours.selectionInk,
-    '--destructive': theme.colours.danger, '--success': theme.colours.success, '--go': theme.colours.success, '--ring': theme.colours.selection,
+    '--foreground': surface.ink, '--background': surface.paper, '--card': surface.paper, '--card-foreground': surface.ink,
+    '--primary': surface.solid, '--primary-foreground': surface.solidink, '--border': surface.line, '--input': surface.line,
+    '--muted': surface.soft, '--muted-foreground': surface.muted, '--secondary': surface.soft, '--secondary-foreground': surface.ink,
+    '--popover': surface.paper, '--popover-foreground': surface.ink, '--accent': surface.chip, '--accent-foreground': surface.ink,
+    '--destructive': surface.danger, '--success': surface.ok, '--go': surface.ok, '--ring': surface.focus,
+    '--color-success': surface.ok, '--color-danger': surface.danger, '--color-text-secondary': surface.muted,
     '--desktop-sidebar-hover': `color-mix(in srgb, ${theme.colours.sidebarInk} 10%, ${theme.colours.sidebar})`,
     '--desktop-sidebar-selected': theme.colours.accent,
   };

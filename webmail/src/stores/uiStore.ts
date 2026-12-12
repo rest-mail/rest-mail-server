@@ -3,11 +3,11 @@ import { THEME_IDS, DARK_THEME_IDS, type ThemeId } from '@/theme/packs';
 import { mailPlatform } from '@/platform';
 
 export type Theme = ThemeId;
-type View =
+export type View =
   | 'mail' | 'compose' | 'addAccount' | 'accountDetails'
   | 'vacation' | 'quarantine' | 'scheduled' | 'tlsReports'
   | 'pipelineTester' | 'pipelineConfig'
-  | 'settings' | 'accountSettings';
+  | 'settings' | 'accountSettings' | 'security';
 
 export interface ComposeState {
   to: string;

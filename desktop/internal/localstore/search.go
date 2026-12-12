@@ -158,12 +158,13 @@ func (store *Store) Search(ctx context.Context, query, folder string, limit, off
 	if err != nil {
 		return result, err
 	}
-	statement := `SELECT m.metadata,substr(m.search_body,1,180),0 FROM messages m WHERE ` + condition + ` ORDER BY m.received_at DESC,m.id DESC LIMIT ? OFFSET ?`
+	statement := `SELECT m.metadata,substr(m.search_body,1,180),0,` + previewSQL + ` FROM messages m LEFT JOIN bodies b ON b.message_id=m.id WHERE ` + condition + ` ORDER BY m.received_at DESC,m.id DESC LIMIT ? OFFSET ?`
 	if fts != "" {
-		statement = `SELECT m.metadata,snippet(message_fts,-1,'⟦','⟧','…',24),bm25(message_fts,8,4,2,1,1)
- FROM message_fts JOIN messages m ON m.id=message_fts.rowid WHERE message_fts MATCH ? AND ` + condition + ` ORDER BY bm25(message_fts,8,4,2,1,1),m.received_at DESC,m.id DESC LIMIT ? OFFSET ?`
+		statement = `SELECT m.metadata,snippet(message_fts,-1,'⟦','⟧','…',24),bm25(message_fts,8,4,2,1,1),` + previewSQL + `
+ FROM message_fts JOIN messages m ON m.id=message_fts.rowid LEFT JOIN bodies b ON b.message_id=m.id WHERE message_fts MATCH ? AND ` + condition + ` ORDER BY bm25(message_fts,8,4,2,1,1),m.received_at DESC,m.id DESC LIMIT ? OFFSET ?`
 		arguments = append([]any{fts}, arguments...)
 	}
+	arguments = append([]any{previewLength, previewLength}, arguments...)
 	arguments = append(arguments, limit+1, offset)
 	rows, err := store.reader.QueryContext(ctx, statement, arguments...)
 	if err != nil {
@@ -171,8 +172,8 @@ func (store *Store) Search(ctx context.Context, query, folder string, limit, off
 	}
 	for rows.Next() {
 		var hit Hit
-		var metadata string
-		if err = rows.Scan(&metadata, &hit.Snippet, &hit.Rank); err != nil {
+		var metadata, preview string
+		if err = rows.Scan(&metadata, &hit.Snippet, &hit.Rank, &preview); err != nil {
 			rows.Close()
 			return result, err
 		}
@@ -180,7 +181,7 @@ func (store *Store) Search(ctx context.Context, query, folder string, limit, off
 			rows.Close()
 			return result, err
 		}
-		hit.Source = "local"
+		hit.Source, hit.Message.BodyText = "local", strings.TrimSpace(preview)
 		result.Data = append(result.Data, hit)
 	}
 	err = rows.Err()
