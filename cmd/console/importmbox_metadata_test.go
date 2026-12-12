@@ -66,3 +66,37 @@ func TestImportMboxSendsExactSizeMessageWithoutEnvelope(t *testing.T) {
 		t.Fatalf("exact-size message failed: exit%d API calls%d out%s err%s", code, calls.Load(), &out, &stderr)
 	}
 }
+
+// A large message reaches the API once, unchanged, in a request of known length, in a
+// request of known length. The buffer bound is proved by pkg/mailimport TestBodyAllocatesNoEncodedCopyOfTheMessage (#2107).
+func TestImportMboxStreamsMessageBytesOnceUnchanged(t *testing.T) {
+	line := "0123456789 the quick brown fox jumps over the lazy dog\n"
+	raw := "Subject: big\n\n" + strings.Repeat(line, (6<<20)/len(line))
+	var calls atomic.Int32
+	var length int64
+	var received []byte
+	server := importSessionServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		length = r.ContentLength
+		var message apitypes.ImportMessageBody
+		if err := json.NewDecoder(r.Body).Decode(&message); err != nil {
+			t.Errorf("body is not an import: %v", err)
+		}
+		received = message.RawMessage
+		_, _ = w.Write([]byte(`{"data":{"id":7,"imported":true,"message_id":"<fixture@example.test>","folder":"INBOX"}}`))
+	}))
+	defer server.Close()
+	path := filepath.Join(t.TempDir(), "big.mbox")
+	if err := os.WriteFile(path, []byte("From sender@example.test Mon Jan  2 15:04:05 2006\n"+raw+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var out, stderr bytes.Buffer
+	code := runImportMail(t.Context(), "mbox", []string{"--server", server.URL, "--account-id", "12", "--path", path, "--mbox-format", "mboxrd",
+		"--max-message-bytes", strconv.Itoa(len(raw)), "--json"}, "private-api-key", server.Client(), &out, &stderr)
+	if code != exitOK || calls.Load() != 1 || string(received) != raw {
+		t.Fatalf("message changed or was sent %d times: exit%d err%s", calls.Load(), code, &stderr)
+	}
+	if want := int64(len(raw)+2)/3*4 + 200; length < int64(len(raw))/3*4 || length > want {
+		t.Fatalf("request length %d is not the known base64 size of %d octets", length, len(raw))
+	}
+}

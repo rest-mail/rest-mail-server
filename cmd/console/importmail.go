@@ -281,6 +281,12 @@ func postImportedMessage(ctx context.Context, client *http.Client, base *url.URL
 		if err != nil {
 			return nil, errors.New("could not prepare the import")
 		}
+		if b, ok := body.(*shared.Body); ok {
+			// The body is written as it is sent: its length is known, and a send that must
+			// be repeated starts it again.
+			req.ContentLength = b.Len()
+			req.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(b.Clone()), nil }
+		}
 		req.Header.Set("Authorization", "Bearer "+token)
 		req.Header.Set("Content-Type", "application/json")
 		noRedirect := *client
