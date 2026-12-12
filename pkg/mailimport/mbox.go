@@ -108,51 +108,10 @@ func readMbox(ctx context.Context, source io.Reader, folder, format string, maxB
 			}
 			return visit(fmt.Sprintf("message %d", count), Message{RawMessage: withoutMetadata(raw, append([]string{"x-mozilla-status", "x-mozilla-status2", "x-mozilla-keys"}, mboxMetadataFields...)), Folder: folder, Flags: flags, InternalDate: internalDate})
 		}
-		if _, present := message.Header["Content-Length"]; present {
-			return errors.New("Content-Length-framed mbox is unsupported; export as From-framed mboxrd or RFC4155")
-		}
-		if _, present := message.Header["X-Imap"]; present {
-			return errors.New("a Dovecot metadata-only mbox pseudo-message requires an IMAP export; it was not imported as mail")
-		}
-		var keywords []string
-		for _, value := range message.Header["X-Keywords"] {
-			keywords = append(keywords, strings.Fields(value)...)
-		}
-		if _, err := goimap.NormalizeImportFlags(keywords); err != nil {
-			return fmt.Errorf("mbox keywords: %w", err)
-		}
-		for _, keyword := range keywords {
-			if strings.Contains(keyword, `\`) {
-				return errors.New("mbox keywords must not contain a backslash")
-			}
-		}
-		// Header.Get sees only the first occurrence. Preserve supported flags
-		// from every occurrence, and refuse unsupported metadata wherever it is.
-		status := strings.Join(message.Header["Status"], "")
-		xStatus := strings.Join(message.Header["X-Status"], "")
-		for _, metadata := range []struct{ name, value, allowed string }{{"Status", status, "RO"}, {"X-Status", xStatus, "AFTD"}} {
-			for _, flag := range metadata.value {
-				if !strings.ContainsRune(metadata.allowed, flag) {
-					return fmt.Errorf("mbox %s flag %q is unsupported; it was not silently discarded", metadata.name, flag)
-				}
-			}
-		}
-		flags := make([]string, 0, 5)
-		if strings.Contains(status, "R") {
-			flags = append(flags, `\Seen`)
-		}
-		for _, pair := range []struct{ letter, flag string }{{"D", `\Deleted`}, {"A", `\Answered`}, {"F", `\Flagged`}, {"T", `\Draft`}} {
-			if strings.Contains(xStatus, pair.letter) {
-				flags = append(flags, pair.flag)
-			}
-		}
-		flags, err = goimap.NormalizeImportFlags(append(flags, keywords...))
+		flags, err := mboxFlags(message.Header)
 		if err != nil {
 			return err
 		}
-		// The metadata is now in flags. Like Dovecot serving the message over
-		// IMAP, store it without them: a later flag edit on the source then
-		// leaves the same octets, so a rerun skips it instead of copying it.
 		return visit(fmt.Sprintf("message %d", count), apitypes.ImportMessageBody{RawMessage: withoutMboxMetadata(raw), Folder: folder, Flags: flags, InternalDate: date})
 	}
 	for {
@@ -219,6 +178,57 @@ func readMbox(ctx context.Context, source io.Reader, folder, format string, maxB
 			return flush()
 		}
 	}
+}
+
+// mboxFlags is the IMAP flags a From-framed message's header fields stand for, or why it cannot
+// be imported as mail.
+func mboxFlags(header mail.Header) ([]string, error) {
+	if _, present := header["Content-Length"]; present {
+		return nil, errors.New("Content-Length-framed mbox is unsupported; export as From-framed mboxrd or RFC4155")
+	}
+	if _, present := header["X-Imap"]; present {
+		return nil, errors.New("a Dovecot metadata-only mbox pseudo-message requires an IMAP export; it was not imported as mail")
+	}
+	var keywords []string
+	for _, value := range header["X-Keywords"] {
+		keywords = append(keywords, strings.Fields(value)...)
+	}
+	if _, err := goimap.NormalizeImportFlags(keywords); err != nil {
+		return nil, fmt.Errorf("mbox keywords: %w", err)
+	}
+	for _, keyword := range keywords {
+		if strings.Contains(keyword, `\`) {
+			return nil, errors.New("mbox keywords must not contain a backslash")
+		}
+	}
+	// Header.Get sees only the first occurrence. Preserve supported flags
+	// from every occurrence, and refuse unsupported metadata wherever it is.
+	status := strings.Join(header["Status"], "")
+	xStatus := strings.Join(header["X-Status"], "")
+	for _, metadata := range []struct{ name, value, allowed string }{{"Status", status, "RO"}, {"X-Status", xStatus, "AFTD"}} {
+		for _, flag := range metadata.value {
+			if !strings.ContainsRune(metadata.allowed, flag) {
+				return nil, fmt.Errorf("mbox %s flag %q is unsupported; it was not silently discarded", metadata.name, flag)
+			}
+		}
+	}
+	flags := make([]string, 0, 5)
+	if strings.Contains(status, "R") {
+		flags = append(flags, `\Seen`)
+	}
+	for _, pair := range []struct{ letter, flag string }{{"D", `\Deleted`}, {"A", `\Answered`}, {"F", `\Flagged`}, {"T", `\Draft`}} {
+		if strings.Contains(xStatus, pair.letter) {
+			flags = append(flags, pair.flag)
+		}
+	}
+	flags, err := goimap.NormalizeImportFlags(append(flags, keywords...))
+	if err != nil {
+		return nil, err
+	}
+	// The metadata is now in flags. Like Dovecot serving the message over
+	// IMAP, store it without them: a later flag edit on the source then
+	// leaves the same octets, so a rerun skips it instead of copying it.
+	return flags, nil
 }
 
 func discardedLine(ctx context.Context, reader *bufio.Reader) ([]byte, error) {
