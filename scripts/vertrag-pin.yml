@@ -1,4 +1,4 @@
 # Managed by scripts/vertrag_pin.py bump; consumed by every Vertrag installer.
 # SHA256 covers vertrag-${VERTRAG_VERSION}-linux-x86_64.tar.gz from checksums.txt.
-VERTRAG_VERSION: 0.47.0
-VERTRAG_SHA256: a2d908b7511396a923f315a84dc060af42132d11473b4646d96f9e1d9d2173d6
+VERTRAG_VERSION: 0.47.1
+VERTRAG_SHA256: e139e98ebe2cb058f6437a8f7dac1872c6bb21505c1e43b3b817fb368541032c
