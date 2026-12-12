@@ -27,7 +27,7 @@ func TestImportIMAPStartTLSRouting(t *testing.T) {
 				args = append(args, "--starttls")
 			}
 			called := false
-			reader := func(_ context.Context, options mailimport.IMAPOptions, limit int64, _ mailimport.Visit) error {
+			reader := func(_ context.Context, options mailimport.IMAPOptions, limit int64, _ mailimport.IMAPVisit) error {
 				called = true
 				if options.StartTLS != tc.startTLS || options.Address != tc.address || options.Username != "source-user" || options.Password != "fixture-source-password" || limit != 10<<20 {
 					t.Fatal("source transport, credentials or limit changed")

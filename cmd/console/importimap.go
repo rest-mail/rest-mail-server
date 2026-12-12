@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/rest-mail/rest-mail-server/internal/mailimport"
-	rmime "github.com/rest-mail/rest-mail-server/internal/mime"
 	apitypes "github.com/rest-mail/rest-mail-server/pkg/apitypes"
 	shared "github.com/rest-mail/rest-mail-server/pkg/mailimport"
 )
@@ -52,7 +51,7 @@ and rerun to resume; completed imports are retained.
 See docs/migrating-mail.md for cutover and verification limits.
 `
 
-type imapImportSource func(context.Context, mailimport.IMAPOptions, int64, mailimport.Visit) error
+type imapImportSource func(context.Context, mailimport.IMAPOptions, int64, mailimport.IMAPVisit) error
 
 func runImportIMAP(ctx context.Context, args []string, token, password, accessToken string, client *http.Client, stdout, stderr io.Writer) int {
 	return runImportIMAPSource(ctx, args, token, password, accessToken, client, stdout, stderr, mailimport.IMAP)
@@ -123,11 +122,11 @@ func runImportIMAPSource(ctx context.Context, args []string, token, password, ac
 		}
 	}
 	destinations := mailimport.NewDestinations()
-	visit := func(source string, message apitypes.ImportMessageBody) error {
+	visit := func(source string, message apitypes.ImportMessageBody, octets shared.Source) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, err := rmime.Parse(message.RawMessage); err != nil || len(message.RawMessage) == 0 {
+		if octets.Size == 0 || !parseable(ctx, octets) {
 			return fmt.Errorf("%s is not a parseable message", source)
 		}
 		total++
@@ -143,7 +142,7 @@ func runImportIMAPSource(ctx context.Context, args []string, token, password, ac
 		}
 		supplied := message.Folder
 		message.Folder = destinations.For(supplied)
-		result, status, err := postImportedMessage(ctx, client, base, token, uint32(*account), session.id, message, shared.BytesSource(message.RawMessage))
+		result, status, err := postImportedMessage(ctx, client, base, token, uint32(*account), session.id, message, octets)
 		if err != nil {
 			return fmt.Errorf("%s: %w", source, err)
 		}

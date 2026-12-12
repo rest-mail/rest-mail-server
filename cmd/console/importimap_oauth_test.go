@@ -201,7 +201,7 @@ func TestImportIMAPOAuthCopiesFolderAndKeepsFailuresPrivate(t *testing.T) {
 					if asJSON {
 						args = append(args, "--json")
 					}
-					reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.Visit) error {
+					reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.IMAPVisit) error {
 						if options.AccessToken != fakeIMAPAccessToken || options.Password != "" {
 							t.Fatal("source OAuth credentials were not forwarded exclusively")
 						}
@@ -294,7 +294,7 @@ func TestImportIMAPOAuthPreservesDeletedAndKeywords(t *testing.T) {
 					args = append(args, "--starttls")
 				}
 				args = append(args, "--source", scheme+connection.Address)
-				reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.Visit) error {
+				reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.IMAPVisit) error {
 					options.TLSConfig = connection.TLSConfig
 					return mailimport.IMAP(ctx, options, limit, visit)
 				}
@@ -348,7 +348,7 @@ func TestImportIMAPOAuthUsageAndWrappedErrors(t *testing.T) {
 					args = append(args, "--help")
 				}
 				called := false
-				reader := func(context.Context, mailimport.IMAPOptions, int64, mailimport.Visit) error {
+				reader := func(context.Context, mailimport.IMAPOptions, int64, mailimport.IMAPVisit) error {
 					called = true
 					return fmt.Errorf("wrapped IMAP error: %w", &imap.Error{Type: imap.StatusResponseTypeNo, Text: fakeIMAPAccessToken})
 				}

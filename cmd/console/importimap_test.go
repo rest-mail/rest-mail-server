@@ -15,6 +15,7 @@ import (
 
 	"github.com/rest-mail/rest-mail-server/internal/mailimport"
 	apitypes "github.com/rest-mail/rest-mail-server/pkg/apitypes"
+	shared "github.com/rest-mail/rest-mail-server/pkg/mailimport"
 )
 
 func imapImportMessages() []apitypes.ImportMessageBody {
@@ -46,12 +47,12 @@ func TestImportIMAPPublicAPIAndResumableSummary(t *testing.T) {
 		fmt.Fprintf(w, `{"data":{"id":40,"message_id":"<history@example.test>","folder":%q,"imported":%t}}`, body.Folder, imported)
 	}))
 	defer srv.Close()
-	reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.Visit) error {
+	reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.IMAPVisit) error {
 		if options.Address != "old.example.test:1993" || options.Username != "user*master" || options.Password != "source-password-never-log" || limit != 10<<20 || options.TLSConfig != nil {
 			t.Error("source settings or default certificate verification changed")
 		}
 		for _, body := range imapImportMessages() {
-			if err := visit("IMAP UID 10", body); err != nil {
+			if err := visit("IMAP UID 10", body, shared.BytesSource(body.RawMessage)); err != nil {
 				return err
 			}
 		}
@@ -104,12 +105,12 @@ func TestImportIMAPDryRunAndPartialFailure(t *testing.T) {
 				args = append(args, "--server", srv.URL)
 				token = "destination-key-never-log"
 			}
-			reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.Visit) error {
+			reader := func(ctx context.Context, options mailimport.IMAPOptions, limit int64, visit mailimport.IMAPVisit) error {
 				if options.Address != "old.example.test:993" {
 					t.Error("default source TLS port changed")
 				}
 				for _, body := range imapImportMessages() {
-					if err := visit("IMAP UID 10", body); err != nil {
+					if err := visit("IMAP UID 10", body, shared.BytesSource(body.RawMessage)); err != nil {
 						return err
 					}
 				}
@@ -150,7 +151,7 @@ func TestImportIMAPRejectsUnsafeSettings(t *testing.T) {
 		t.Run(fmt.Sprint(extra), func(t *testing.T) {
 			args := append([]string{"--source", "imaps://old.example.test", "--source-user", "alice", "--account-id", "12", "--dry-run", "--json"}, extra...)
 			var out, stderr bytes.Buffer
-			code := runImportIMAPSource(context.Background(), args, "destination-key-never-log", "source-password-never-log", "", http.DefaultClient, &out, &stderr, func(context.Context, mailimport.IMAPOptions, int64, mailimport.Visit) error {
+			code := runImportIMAPSource(context.Background(), args, "destination-key-never-log", "source-password-never-log", "", http.DefaultClient, &out, &stderr, func(context.Context, mailimport.IMAPOptions, int64, mailimport.IMAPVisit) error {
 				t.Fatal("invalid settings contacted source")
 				return nil
 			})
