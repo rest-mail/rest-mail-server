@@ -138,6 +138,38 @@ class TotpTests(unittest.TestCase):
         self.assertEqual(cluster_e2e.totp("gezdgnbvgy3tqojq", 59), cluster_e2e.totp("GEZDGNBVGY3TQOJQ", 59))
 
 
+class SessionRefreshTests(unittest.TestCase):
+    """A run outlives one access token, and the step that met the expiry repeats."""
+
+    def test_an_expired_access_token_is_refreshed_once_and_the_step_repeated(self):
+        api = cluster_e2e.Api("http://127.0.0.1:1")
+        api.refresh = lambda: "fresh"
+        calls = []
+
+        def answer(method, path, body=None, token=""):
+            calls.append(token)
+            if token == "stale":
+                return 401, {"error": {"code": "invalid_or_expired_token"}}
+            return 200, {"ok": True}
+
+        api._call = answer
+        self.assertEqual(api.call("GET", "/x", None, "stale"), (200, {"ok": True}))
+        self.assertEqual(calls, ["stale", "fresh"])
+
+    def test_any_other_refusal_is_not_retried(self):
+        api = cluster_e2e.Api("http://127.0.0.1:1")
+        api.refresh = lambda: self.fail("an unrelated 401 was refreshed")
+        calls = []
+
+        def answer(method, path, body=None, token=""):
+            calls.append(token)
+            return 401, {"error": {"code": "forbidden"}}
+
+        api._call = answer
+        self.assertEqual(api.call("GET", "/x", None, "stale"), (401, {"error": {"code": "forbidden"}}))
+        self.assertEqual(calls, ["stale"])
+
+
 class PortForwardTests(unittest.TestCase):
     def test_reads_the_local_port(self):
         self.assertEqual(cluster_e2e.forwarded_port("Forwarding from 127.0.0.1:40213 -> 8080\n"), 40213)
