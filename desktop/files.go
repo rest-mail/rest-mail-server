@@ -13,7 +13,11 @@ import (
 
 const maxAttachmentBytes = 25 << 20
 
-type Files struct{}
+type Files struct {
+	// pickSavePath asks where to save a file; nil means the native save dialog.
+	// Tests inject a fake because the native dialog cannot run headless.
+	pickSavePath func(filename string) (string, error)
+}
 
 type PickedAttachment struct {
 	Filename    string `json:"filename"`
@@ -59,9 +63,17 @@ func (f *Files) SaveAttachment(filename, content string) error {
 	if err != nil {
 		return err
 	}
-	path, err := application.Get().Dialog.SaveFile().SetFilename(filepath.Base(filename)).SetMessage("Save attachment").PromptForSingleSelection()
+	pick := f.pickSavePath
+	if pick == nil {
+		pick = nativeSavePath
+	}
+	path, err := pick(filepath.Base(filename))
 	if err != nil || path == "" {
 		return err
 	}
 	return os.WriteFile(path, data, 0600)
+}
+
+func nativeSavePath(filename string) (string, error) {
+	return application.Get().Dialog.SaveFile().SetFilename(filename).SetMessage("Save attachment").PromptForSingleSelection()
 }
