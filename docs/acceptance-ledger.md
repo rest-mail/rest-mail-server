@@ -209,7 +209,7 @@ Re-run these focused guards with `go test -count=1 -v -run '^(TestSMTPGatewayMTA
 
 | AC | Bucket | What is missing |
 |---|---|---|
-| AC01 integration/ownership model documented and upheld | **P** | uploaded certificate keeps its issuer; renewal selects only its own |
+| AC01 integration/ownership model documented and upheld | R | **Merged:** uploads keep their own issuer and renewal selects only its own rows (#2179, `TestUploadedCertificateIsNotTakenOverByACMERenewal`); shipped values never start the ACME issuer (#2315). **Missing:** install-level proof that an external-managed domain cannot be renewed by the built-in issuer while `ACME_ENABLED=true`; the test says it does not prove an install follows the documented model. |
 | AC02 renewed material consumed by every service | R | `TestIMAPListenersServeRenewedCertificate`, `TestPOP3ListenersServeRenewedCertificate`, `TestSMTPListenersServeRenewedCertificate` and `TestAPIHTTPSListenerAndGatewayClientServeRenewedCertificates`: verified name/chain, retained traffic and missing/invalid replacement. `Probe TLS renewal and the fresh-start baseline` now runs the six-listener release-image probe and retains `tls-reload.json`; `test_missing_tls_phase_refuses_before_any_registry_write` proves promotion needs every observation. First hosted receipt and the external-fixture topology remain pending. |
 | AC03 real ACME issuance and deliberate renewal failure | X | ACME staging on rest-mail.com |
 | AC01 Pulumi adoption with no replacement | H | Pulumi preview on the stack |
