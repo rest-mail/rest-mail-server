@@ -17,8 +17,13 @@ import (
 type Request func(context.Context, string, string, io.Reader) (*http.Response, error)
 
 func Post(ctx context.Context, request Request, account uint32, session string, message Message) (Result, int, error) {
+	return PostSource(ctx, request, account, session, message, BytesSource(message.RawMessage))
+}
+
+// PostSource is Post for a message whose octets are read from source as they are sent.
+func PostSource(ctx context.Context, request Request, account uint32, session string, message Message, source Source) (Result, int, error) {
 	var zero Result
-	body, err := NewBody(message)
+	body, err := NewBodySource(message, source)
 	if err != nil {
 		return zero, 0, errors.New("could not encode the import")
 	}

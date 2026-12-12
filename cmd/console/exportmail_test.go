@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/rest-mail/rest-mail-server/internal/mailimport"
 	apitypes "github.com/rest-mail/rest-mail-server/pkg/apitypes"
 )
 
@@ -123,7 +122,7 @@ func TestExportMaildirReadsBackThroughImportMaildir(t *testing.T) {
 	}
 
 	var got []apitypes.ImportMessageBody
-	if err := mailimport.Maildir(context.Background(), root, 1<<20, func(_ string, m apitypes.ImportMessageBody) error {
+	if err := readMaildir(context.Background(), root, 1<<20, func(_ string, m apitypes.ImportMessageBody) error {
 		got = append(got, m)
 		return nil
 	}, nil); err != nil {
@@ -176,7 +175,7 @@ func TestExportMaildirIncludesASnoozedThread(t *testing.T) {
 		t.Fatalf("export: code=%d err=%s", code, &stderr)
 	}
 	var got []string
-	if err := mailimport.Maildir(context.Background(), root, 1<<20, func(_ string, m apitypes.ImportMessageBody) error {
+	if err := readMaildir(context.Background(), root, 1<<20, func(_ string, m apitypes.ImportMessageBody) error {
 		got = append(got, m.Folder+": "+string(m.RawMessage))
 		return nil
 	}, nil); err != nil {

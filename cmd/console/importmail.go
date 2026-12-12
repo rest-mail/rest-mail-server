@@ -107,11 +107,11 @@ func runImportMail(ctx context.Context, mode string, args []string, token string
 		}
 	}
 	destinations := mailimport.NewDestinations()
-	visit := func(source string, message apitypes.ImportMessageBody) error {
+	visit := func(source string, message apitypes.ImportMessageBody, octets shared.Source) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if _, err := rmime.Parse(message.RawMessage); err != nil || len(message.RawMessage) == 0 {
+		if octets.Size == 0 || !parseable(ctx, octets) {
 			return fmt.Errorf("%s is not a parseable message", source)
 		}
 		total++
@@ -127,7 +127,7 @@ func runImportMail(ctx context.Context, mode string, args []string, token string
 		}
 		supplied := message.Folder
 		message.Folder = destinations.For(supplied)
-		result, status, err := postImportedMessage(ctx, client, base, token, uint32(*account), session.id, message)
+		result, status, err := postImportedMessage(ctx, client, base, token, uint32(*account), session.id, message, octets)
 		if err != nil {
 			return fmt.Errorf("%s: %w", source, err)
 		}
@@ -155,7 +155,9 @@ func runImportMail(ctx context.Context, mode string, args []string, token string
 			if statErr != nil || !info.Mode().IsRegular() {
 				err = errors.New("mbox source must be a regular file")
 			} else {
-				err = mailimport.Mbox(ctx, file, *folder, *format, *limit, visit)
+				err = mailimport.Mbox(ctx, file, *folder, *format, *limit, func(source string, message apitypes.ImportMessageBody) error {
+					return visit(source, message, shared.BytesSource(message.RawMessage))
+				})
 			}
 			closeErr := file.Close()
 			if err == nil {
@@ -275,8 +277,8 @@ func finishImportSession(session *importSessionRun, o output, report map[string]
 	return nil
 }
 
-func postImportedMessage(ctx context.Context, client *http.Client, base *url.URL, token string, account uint32, session string, message apitypes.ImportMessageBody) (apitypes.ImportMessageResult, int, error) {
-	return shared.Post(ctx, func(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
+func postImportedMessage(ctx context.Context, client *http.Client, base *url.URL, token string, account uint32, session string, message apitypes.ImportMessageBody, octets shared.Source) (apitypes.ImportMessageResult, int, error) {
+	return shared.PostSource(ctx, func(ctx context.Context, method, path string, body io.Reader) (*http.Response, error) {
 		req, err := http.NewRequestWithContext(ctx, method, base.String()+path, body)
 		if err != nil {
 			return nil, errors.New("could not prepare the import")
@@ -292,5 +294,32 @@ func postImportedMessage(ctx context.Context, client *http.Client, base *url.URL
 		noRedirect := *client
 		noRedirect.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 		return noRedirect.Do(req)
-	}, account, session, message)
+	}, account, session, message, octets)
+}
+
+// parseable is whether the message parses as Parse of the whole message would parse it, which is
+// what the server's import parses it with too. It reads the source from a reopened reader, a part
+// at a time, and keeps none of it: a message is checked without being held (#2107). Parse also
+// fails on a structure over the limits, which the header block alone does not show, so a
+// header-only parse would let such a message through to the server's refusal.
+func parseable(ctx context.Context, octets shared.Source) bool {
+	reader, err := octets.Open()
+	if err != nil {
+		return false
+	}
+	defer reader.Close()
+	_, err = rmime.ParseStream(ctx, reader, rmime.StreamOptions{
+		Store: func(_ context.Context, part io.Reader) (rmime.StoredPart, error) {
+			return rmime.StoredPart{}, discard(part)
+		},
+		TextPart:   func(_ string, part io.Reader) error { return discard(part) },
+		MaxText:    1,
+		SourceSize: octets.Size,
+	})
+	return err == nil
+}
+
+func discard(part io.Reader) error {
+	_, err := io.Copy(io.Discard, part)
+	return err
 }

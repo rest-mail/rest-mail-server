@@ -15,6 +15,7 @@ import (
 	"github.com/rest-mail/rest-mail-server/internal/mailimport"
 	rmime "github.com/rest-mail/rest-mail-server/internal/mime"
 	apitypes "github.com/rest-mail/rest-mail-server/pkg/apitypes"
+	shared "github.com/rest-mail/rest-mail-server/pkg/mailimport"
 )
 
 const importIMAPUsage = `restmail import-imap — copy an IMAP account through the public import API
@@ -142,7 +143,7 @@ func runImportIMAPSource(ctx context.Context, args []string, token, password, ac
 		}
 		supplied := message.Folder
 		message.Folder = destinations.For(supplied)
-		result, status, err := postImportedMessage(ctx, client, base, token, uint32(*account), session.id, message)
+		result, status, err := postImportedMessage(ctx, client, base, token, uint32(*account), session.id, message, shared.BytesSource(message.RawMessage))
 		if err != nil {
 			return fmt.Errorf("%s: %w", source, err)
 		}
