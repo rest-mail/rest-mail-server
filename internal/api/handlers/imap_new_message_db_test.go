@@ -43,6 +43,12 @@ const imapProofMessage = "Message-ID: <only-copy@example.test>\r\n" +
 // a stand-in: it is not what these tests are about.
 func imapProofAPI(t *testing.T, db *gorm.DB, account models.Mailbox) string {
 	t.Helper()
+	return imapProofAPIIn(t, db, account, t.TempDir())
+}
+
+// imapProofAPIIn is imapProofAPI with the directory the import stores attachment objects in.
+func imapProofAPIIn(t *testing.T, db *gorm.DB, account models.Mailbox, directory string) string {
+	t.Helper()
 	if err := db.Create(&models.QuotaUsage{MailboxID: account.ID}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +56,7 @@ func imapProofAPI(t *testing.T, db *gorm.DB, account models.Mailbox) string {
 		t.Fatal(err)
 	}
 	importer := NewMessageImportHandler(db, 1<<20, nil, nil)
-	importer.directory = t.TempDir()
+	importer.directory = directory
 	router := chi.NewRouter()
 	router.Use(func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
