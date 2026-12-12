@@ -93,7 +93,6 @@ func (f *duplicateFilter) Execute(ctx context.Context, email *pipeline.EmailJSON
 		return &pipeline.FilterResult{Type: pipeline.FilterTypeAction, Action: pipeline.ActionContinue,
 			Log: pipeline.FilterLog{Filter: "duplicate", Result: "error", Detail: detail}}, nil
 	}
-	// Fire-and-forget webhook delivery in a goroutine
 	payload, err := json.Marshal(email)
 	if err != nil {
 		slog.ErrorContext(ctx, "duplicate: failed to marshal email for webhook", "error", err)
@@ -108,8 +107,21 @@ func (f *duplicateFilter) Execute(ctx context.Context, email *pipeline.EmailJSON
 				Detail: fmt.Sprintf("duplicate not sent: request body of %d bytes is over the limit of %d bytes", len(payload), f.maxRequestBytes),
 			},
 		}, nil
+	} else if err := f.sendWebhook(ctx, payload); err != nil {
+		// The copy was not delivered, so the log says so instead of "pass"
+		// (#2107 AC02). The email itself still continues.
+		slog.ErrorContext(ctx, "duplicate: webhook copy failed", "url", f.webhookURL, "error", err)
+		return &pipeline.FilterResult{
+			Type:   pipeline.FilterTypeAction,
+			Action: pipeline.ActionContinue,
+			Log: pipeline.FilterLog{
+				Filter: "duplicate",
+				Result: "error",
+				Detail: fmt.Sprintf("duplicate not sent: %v", err),
+			},
+		}, nil
 	} else {
-		go f.sendWebhook(payload)
+		slog.InfoContext(ctx, "duplicate: webhook delivered successfully", "url", f.webhookURL)
 	}
 
 	detail := fmt.Sprintf("duplicated to: %v", []string{"webhook:" + f.webhookURL})
@@ -125,13 +137,13 @@ func (f *duplicateFilter) Execute(ctx context.Context, email *pipeline.EmailJSON
 	}, nil
 }
 
-// sendWebhook posts the email JSON payload to the configured webhook URL.
-// It runs in a goroutine and logs errors instead of returning them.
-func (f *duplicateFilter) sendWebhook(payload []byte) {
-	req, err := http.NewRequestWithContext(context.Background(), f.method, f.webhookURL, bytes.NewReader(payload))
+// sendWebhook posts the email JSON payload to the configured webhook URL and
+// returns once the receiver has answered 2xx, so the filter's "pass" is only
+// logged for a copy that was delivered. The client timeout and ctx bound it.
+func (f *duplicateFilter) sendWebhook(ctx context.Context, payload []byte) error {
+	req, err := http.NewRequestWithContext(ctx, f.method, f.webhookURL, bytes.NewReader(payload))
 	if err != nil {
-		slog.Error("duplicate: failed to create webhook request", "url", f.webhookURL, "error", err)
-		return
+		return fmt.Errorf("create webhook request: %w", err)
 	}
 
 	req.Header.Set("Content-Type", "application/json")
@@ -141,14 +153,12 @@ func (f *duplicateFilter) sendWebhook(payload []byte) {
 
 	resp, err := f.client.Do(req)
 	if err != nil {
-		slog.Error("duplicate: webhook request failed", "url", f.webhookURL, "error", err)
-		return
+		return fmt.Errorf("webhook request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		slog.Info("duplicate: webhook delivered successfully", "url", f.webhookURL, "status", resp.StatusCode)
-	} else {
-		slog.Warn("duplicate: webhook returned non-2xx status", "url", f.webhookURL, "status", resp.StatusCode)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Errorf("webhook returned status %d", resp.StatusCode)
 	}
+	return nil
 }
