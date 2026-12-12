@@ -20,6 +20,10 @@ import (
 
 type Visit func(source string, message apitypes.ImportMessageBody) error
 
+// MaildirVisit is told of one Maildir message. Its octets are not in message: RawMessage is
+// empty, and source reads them, as often as it is asked to, from the file itself (#2107).
+type MaildirVisit func(name string, message apitypes.ImportMessageBody, source shared.Source) error
+
 // foldInbox is name with INBOX, in any case, written INBOX. Any other name stays as the source
 // spells it, because the API has to see a name that is not in NFC to apply its rule for one.
 func foldInbox(name string) string {
@@ -65,7 +69,7 @@ func NewDestinations() *Destinations { return shared.NewDestinations() }
 // source file's mtime is its Dovecot INTERNALDATE. tmp is never imported.
 // Folder names are planned before any message is read: renamed, if not nil,
 // hears each source folder imported under another name than its own.
-func Maildir(ctx context.Context, directory string, maxBytes int64, visit Visit, renamed func(FolderRename)) error {
+func Maildir(ctx context.Context, directory string, maxBytes int64, visit MaildirVisit, renamed func(FolderRename)) error {
 	if maxBytes < 1 || maxBytes > 1<<30 {
 		return errors.New("message size limit must be between 1 byte and 1 GiB")
 	}
@@ -123,20 +127,15 @@ func Maildir(ctx context.Context, directory string, maxBytes int64, visit Visit,
 		if err != nil {
 			return fmt.Errorf("%s: %w", rel, err)
 		}
-		file, err := root.Open(rel)
+		info, err := root.Stat(rel)
 		if err != nil {
-			return err
-		}
-		info, statErr := file.Stat()
-		raw, readErr := io.ReadAll(io.LimitReader(file, maxBytes+1))
-		closeErr := file.Close()
-		if statErr != nil || readErr != nil || closeErr != nil {
 			return fmt.Errorf("could not read source message %s", rel)
 		}
-		if int64(len(raw)) > maxBytes {
+		if info.Size() > maxBytes {
 			return fmt.Errorf("source message exceeds the size limit: %s", rel)
 		}
-		return visit(rel, apitypes.ImportMessageBody{RawMessage: raw, Folder: folder, Flags: flags, InternalDate: info.ModTime()})
+		source := shared.Source{Size: info.Size(), Open: func() (io.ReadCloser, error) { return root.Open(rel) }}
+		return visit(rel, apitypes.ImportMessageBody{Folder: folder, Flags: flags, InternalDate: info.ModTime()}, source)
 	})
 }
 

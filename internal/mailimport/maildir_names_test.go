@@ -51,7 +51,7 @@ func maildirImport(t *testing.T, directories ...string) ([]string, []FolderRenam
 	}
 	var folders []string
 	var renames []FolderRename
-	err := Maildir(t.Context(), root, 1024, func(_ string, message apitypes.ImportMessageBody) error {
+	err := readMaildir(t.Context(), root, 1024, func(_ string, message apitypes.ImportMessageBody) error {
 		folders = append(folders, message.Folder)
 		return nil
 	}, func(rename FolderRename) { renames = append(renames, rename) })
