@@ -1,0 +1,41 @@
+id	kind	name	requirement	state	implementation	go proof	promtool proof	remaining gap
+m-queue-oldest-age	metric	restmail_queue_oldest_age_seconds	#1579 age of the oldest queued message	present	internal/metrics/metrics.go	internal/gateway/queue/queue_age_metrics_test.go
+m-smtp-duration	metric	restmail_smtp_transaction_duration_seconds	#1579 SMTP transaction duration histogram	present	internal/metrics/metrics.go	internal/gateway/smtp/transaction_metrics_test.go
+m-imap-duration	metric	restmail_imap_command_duration_seconds	#1579 IMAP command duration histogram	present	internal/metrics/metrics.go,internal/metrics/dbpool.go,internal/gateway/imap/backend.go	internal/metrics/dbpool_test.go		Gap: no test drives a command through the IMAP gateway and reads the series; the only proof is a unit test of ObserveIMAPCommand
+m-db-pool	metric	restmail_db_pool_in_use_connections	#1579 database connection pool saturation (sql.DBStats)	present	internal/metrics/dbpool.go	internal/metrics/dbpool_test.go
+m-db-conn-errors	metric	restmail_db_connection_errors_total	#1579 database connection failures	present	internal/metrics/metrics.go	internal/metrics/dbpool_test.go
+m-conn-accepted	metric	restmail_connections_accepted_total	#1579 SMTP/IMAP connections falling to zero	present	internal/metrics/metrics.go	internal/gateway/connlimiter/accepted_metrics_test.go
+m-pipeline-decisions	metric	restmail_pipeline_stage_decisions_total	#1579 pipeline filter error rate	present	internal/metrics/metrics.go	internal/metrics/observer/operator_metrics_acceptance_test.go
+m-outbound-smtp-ip	metric	restmail_outbound_smtp_attempts_total	#1579 delivery results by IP version (ip_version label)	present	internal/metrics/metrics.go,internal/gateway/queue/smtp_attempts.go	internal/gateway/queue/smtp_attempt_metrics_test.go
+m-outbound-mx-dial	metric	restmail_outbound_mx_dial_attempts_total	#2117 MX dial attempts by address family and outcome	present	internal/metrics/metrics.go,internal/gateway/queue/mx_dial.go	internal/gateway/queue/mx_dial_metrics_test.go
+m-queue-held	metric	restmail_queue_held_by_destination	#2117 AC04b saturation distinct from backlog	present	internal/metrics/metrics.go	internal/gateway/queue/queue_saturation_db_test.go
+m-per-domain	metric	per-domain received/sent/queued counts	#1579 question	decision-open	internal/metrics/metrics.go			DECISION (owner, open): keep per-domain labels out, limit them to a configured set of domains, or use internal/rollup. Not a requirement until decided; no metric is added here
+m-disk-source	metric	free-space series for the database, attachment and certificate volumes	#1579 disk use	partly	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/disk-node-alerts-test.yml,helm/restmail/tests/service-alerts-test.yml	Gap: alerts read node-exporter and kubelet series; the PVC selector names postgres-data, api-attachments and garage, not a certificate volume
+a-queue-backlog	alert	QueueBacklogHigh	existing queue alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/queue-alerts-test.yml
+a-queue-oldest	alert	QueueOldestMessageOld	#1579 queue age alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-db-errors	alert	DatabaseConnectionErrors	#1579 database connection failure alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-db-pool	alert	DatabasePoolSaturated	#1579 pool saturation alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-pipeline-errors	alert	PipelineFilterErrorRateHigh	#1579 pipeline filter error rate alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-smtp-stopped	alert	SMTPConnectionsStopped	#1579 SMTP connections falling to zero	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-imap-stopped	alert	IMAPConnectionsStopped	#1579 IMAP connections falling to zero	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-disk-low	alert	DiskSpaceLow	#1579 disk use alert (compose)	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/disk-node-alerts-test.yml
+a-disk-critical	alert	DiskSpaceCritical	#1579 disk use alert (compose)	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/disk-node-alerts-test.yml
+a-pvc-low	alert	PVCSpaceLow	#1579 disk use alert (Kubernetes)	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-pvc-critical	alert	PVCSpaceCritical	#1579 disk use alert (Kubernetes)	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-dkim-overdue	alert	DKIMKeyOverdue	#1579 DKIM key age alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/dkim-alerts-test.yml
+a-dkim-stuck	alert	DKIMPublicationStuck	#1579 DKIM rotation alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/dkim-alerts-test.yml
+a-cert-soon	alert	CertificateExpiringSoon	#1579 fires at 14 days	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-cert-file	alert	TLSCertificateFileExpiringSoon	existing certificate alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/tls-cert-alerts-test.yml
+a-cert-missing	alert	DomainCertificateMissing	existing certificate alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-auth-failure	alert	AuthFailureRateHigh	existing sign-in alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-signin-attack	alert	SignInAccountUnderAttack	existing sign-in alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-signin-delay	alert	SignInDelayBoundReached	existing sign-in alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-http-errors	alert	HTTPErrorRateHigh	existing HTTP alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-api-slow	alert	APIResponseTimeSlow	existing HTTP alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-queue-error-rate	alert	QueueErrorRateHigh	existing queue alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-queue-stalled	alert	QueueWorkerStalled	existing queue alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-queue-saturated	alert	QueueWorkersSaturated	#2117 AC04b saturation alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/queue-alerts-test.yml
+a-dnsbl-listed	alert	DNSBLSendingIPListed	existing DNSBL alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-dnsbl-silent	alert	DNSBLProviderNotAnswering	existing DNSBL alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-dnsbl-stale	alert	DNSBLAnswerStale	existing DNSBL alert	present	helm/restmail/files/alerting-rules.yml		helm/restmail/tests/service-alerts-test.yml
+a-ipv6-dead	alert	none: dead IPv6 route	#2117 audit 2026-12-12: the dead IPv6 route is still invisible	missing	helm/restmail/files/alerting-rules.yml			Gap: restmail_outbound_mx_dial_attempts_total and restmail_outbound_smtp_attempts_total carry the family, but no alert reads them
