@@ -67,7 +67,10 @@
     "setAccountSendLimits",
     "setAccountTimeZone",
     "unlinkAccount",
-    "updateAPIKey"
+    "updateAPIKey",
+    "appendAgentLedgerEntry",
+    "listAgentLedger",
+    "updateAgentTrust"
   ],
   "636": [
     "accountEvents",

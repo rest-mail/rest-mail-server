@@ -1,5 +1,6 @@
 {
   "635": [
+    "appendAgentLedgerEntry",
     "createAPIKey",
     "createAccount",
     "createAppPassword",
@@ -9,13 +10,15 @@
     "linkAccount",
     "listAPIKeys",
     "listAccounts",
-    "listClientSecrets",
+		"listAgentLedger",
+		"listClientSecrets",
     "listCredentials",
     "revokeAPIKey",
     "revokeClientSecret",
     "revokeCredential",
     "setAccountSendLimits",
     "unlinkAccount",
-    "updateAPIKey"
+    "updateAPIKey",
+    "updateAgentTrust"
   ]
 }
