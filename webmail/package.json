@@ -31,7 +31,7 @@
     "@tiptap/starter-kit": "^3.32.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "dompurify": "^3.4.17",
+    "dompurify": "^3.5.0",
     "lucide-react": "^0.574.0",
     "punycode.js": "^2.3.1",
     "qrcode.react": "4.2.0",
@@ -61,5 +61,10 @@
     "typescript": "~5.6.3",
     "typescript-eslint": "^8.72.1",
     "vite": "^7.3.7"
+  },
+  "pnpm": {
+    "overrides": {
+      "cross-spawn": "^7.1.1"
+    }
   }
 }
