@@ -1,8 +1,10 @@
 name: Set up the GitHub CLI
 description: >-
-  Install gh from GitHub's own package repository where the runner has none: the
-  antimatter-vps runners ship without it, and Ubuntu's own gh is too old for
-  `gh attestation`. GitHub's hosted runners already have it, so this does nothing there.
+  Install a pinned gh release on a runner that has none: the pool runners ship
+  without it, and Ubuntu's own apt gh is too old for `gh attestation`. GitHub's
+  hosted runners already have it, so this does nothing there. The tarball comes
+  from the release's own assets and its SHA-256 is checked before use: no apt
+  repository, no moving `stable` suite, no unverified download.
 runs:
   using: composite
   steps:
@@ -13,20 +15,38 @@ runs:
           gh --version | head -1
           exit 0
         fi
-        keyring=/etc/apt/keyrings/githubcli-archive-keyring.gpg
-        sudo install -d -m 0755 /etc/apt/keyrings
-        curl -fsSL --retry 5 --retry-all-errors https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-          | sudo tee "$keyring" >/dev/null
-        sudo chmod go+r "$keyring"
-        echo "deb [arch=$(dpkg --print-architecture) signed-by=$keyring] https://cli.github.com/packages stable main" \
-          | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
+        version=2.107.0
+        case "$(uname -m)" in
+          x86_64) arch=amd64; sum=3ff57ee1d323cf8ccb836f8fa4e59b9490aec0ebf596478e90f2ddd796bbb270 ;;
+          aarch64|arm64) arch=arm64; sum= ;;
+          *) echo "::error::setup-gh has no pinned build for $(uname -m)" >&2; exit 1 ;;
+        esac
+        url="https://github.com/cli/cli/releases/download/v${version}/gh_${version}_linux_${arch}.tar.gz"
+        if [ -z "$sum" ]; then
+          # Other architectures take the digest from the release's checksums.txt.
+          assets="https://github.com/cli/cli/releases/download/v${version}/gh_${version}_checksums.txt"
+          sum=$(curl -fsSL --retry 5 --retry-all-errors "$assets" \
+            | awk -v name="gh_${version}_linux_${arch}.tar.gz" '$2 == name { print $1 }')
+        fi
+        if [ -z "$sum" ]; then
+          echo "::error::the release publishes no checksum for gh_${version}_linux_${arch}.tar.gz" >&2
+          exit 1
+        fi
+        tmp=$(mktemp -d)
+        trap 'rm -rf "$tmp"' EXIT
         for attempt in 1 2 3; do
-          if sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gh; then
-            gh --version | head -1
-            exit 0
+          if curl -fsSL --retry 3 --retry-all-errors "$url" -o "$tmp/gh.tar.gz" \
+              && echo "$sum  $tmp/gh.tar.gz" | sha256sum -c - >/dev/null; then
+            break
           fi
-          echo "::warning::installing gh failed (attempt $attempt of 3)"
+          echo "::warning::downloading gh failed or its checksum did not match (attempt $attempt of 3)"
+          rm -f "$tmp/gh.tar.gz"
           sleep $((attempt * 5))
         done
-        echo "::error::could not install gh" >&2
-        exit 1
+        if [ ! -s "$tmp/gh.tar.gz" ]; then
+          echo "::error::could not download a verified gh ${version} tarball" >&2
+          exit 1
+        fi
+        tar -xzf "$tmp/gh.tar.gz" -C "$tmp"
+        sudo install -m 0755 "$tmp/gh_${version}_linux_${arch}/bin/gh" /usr/local/bin/gh
+        gh --version | head -1
