@@ -494,12 +494,16 @@ class GatedJobsBringTheirTools(unittest.TestCase):
                     with self.subTest(workflow=name, job=job_id):
                         self.assertIn("npm install --global corepack@0.34.7", step["run"])
 
-    def test_setup_gh_installs_a_gh_new_enough_for_attestations(self):
+    def test_setup_gh_installs_a_verified_pinned_release(self):
         action = yaml.safe_load((ROOT / ".github/actions/setup-gh/action.yml").read_text())
         script = action["runs"]["steps"][0]["run"]
         self.assertIn("command -v gh", script)
-        self.assertIn("https://cli.github.com/packages", script)
-        self.assertIn("githubcli-archive-keyring.gpg", script)
+        self.assertIn("https://github.com/cli/cli/releases/download/v${version}/gh_${version}_linux_${arch}.tar.gz", script)
+        self.assertIn("sha256sum -c", script)
+        self.assertIn("version=2.", script)
+        # No apt repository: the release tarball and its checksum are the install.
+        self.assertNotIn("cli.github.com/packages", script)
+        self.assertNotIn("apt-get", script)
 
 
 @unittest.skipUnless(shutil.which("jq") and shutil.which("bash"), "needs bash and jq")
