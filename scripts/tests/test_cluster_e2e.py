@@ -156,6 +156,34 @@ class SessionRefreshTests(unittest.TestCase):
         self.assertEqual(api.call("GET", "/x", None, "stale"), (200, {"ok": True}))
         self.assertEqual(calls, ["stale", "fresh"])
 
+    def test_the_api_expiry_message_with_code_unauthorized_is_refreshed(self):
+        api = cluster_e2e.Api("http://127.0.0.1:1")
+        api.refresh = lambda: "fresh"
+        calls = []
+
+        def answer(method, path, body=None, token=""):
+            calls.append(token)
+            if token == "stale":
+                return 401, {"error": {"code": "unauthorized", "message": "Invalid or expired token"}}
+            return 200, {"ok": True}
+
+        api._call = answer
+        self.assertEqual(api.call("GET", "/x", None, "stale"), (200, {"ok": True}))
+        self.assertEqual(calls, ["stale", "fresh"])
+
+    def test_a_malformed_header_is_not_refreshed(self):
+        api = cluster_e2e.Api("http://127.0.0.1:1")
+        api.refresh = lambda: self.fail("a malformed header was refreshed")
+        calls = []
+
+        def answer(method, path, body=None, token=""):
+            calls.append(token)
+            return 401, {"error": {"code": "unauthorized", "message": "Invalid authorization header format"}}
+
+        api._call = answer
+        self.assertEqual(api.call("GET", "/x", None, "stale")[0], 401)
+        self.assertEqual(calls, ["stale"])
+
     def test_any_other_refusal_is_not_retried(self):
         api = cluster_e2e.Api("http://127.0.0.1:1")
         api.refresh = lambda: self.fail("an unrelated 401 was refreshed")

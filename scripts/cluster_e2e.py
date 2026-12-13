@@ -476,6 +476,19 @@ def self_signed_certificate(domain: str) -> tuple[str, str]:
         return cert.read_text(), key.read_text()
 
 
+def expiredAccessToken(answer: dict) -> bool:
+    """Whether a 401 is the access token's expiry, not another refusal.
+
+    The API answers an expired access token with code unauthorized and the
+    message "Invalid or expired token"; a malformed header or a bad credential
+    has a different message and must not be refreshed away.
+    """
+    error = answer.get("error") or {}
+    message = (error.get("message") or "").lower()
+    return error.get("code") == "invalid_or_expired_token" or (
+        error.get("code") == "unauthorized" and "invalid or expired token" in message)
+
+
 class Api:
     def __init__(self, base: str, ca: str = ""):
         self.base = base.rstrip("/")
@@ -486,8 +499,7 @@ class Api:
 
     def call(self, method: str, path: str, body: dict | None = None, token: str = "") -> tuple[int, dict]:
         status, answer = self._call(method, path, body, token)
-        if (status == 401 and token and self.refresh is not None
-                and (answer.get("error") or {}).get("code") == "invalid_or_expired_token"):
+        if status == 401 and token and self.refresh is not None and expiredAccessToken(answer):
             # A cluster run outlives one access token (JWT_ACCESS_EXPIRY defaults
             # to 15m): refresh once and repeat the step that met the expiry.
             status, answer = self._call(method, path, body, self.refresh())
