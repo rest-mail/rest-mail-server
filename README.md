@@ -398,7 +398,7 @@ chore config:check      # fail if config.env drifted from its manifest
 
 ### Prerequisites
 
-- Go 1.26.11+
+- Go 1.27.5+
 - Node.js 18+ and npm
 - Docker
 - [Task](https://taskfile.dev/)
