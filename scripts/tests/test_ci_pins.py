@@ -40,7 +40,7 @@ class PinnedCIInputs(unittest.TestCase):
             ("Dockerfile", "ARG BASE=alpine:3.20\nFROM $BASE"),
             ("Dockerfile", "ARG BASE\nFROM ${BASE}"),
             ("scripts/control.py", 'ALPINE_IMAGE = "alpine:3.20"'),
-            ("scripts/control.py", 'env = {"BOOTSTRAP_IMAGE": "golang:1.26.11"}'),
+            ("scripts/control.py", 'env = {"BOOTSTRAP_IMAGE": "golang:1.27.5"}'),
             ("scripts/control.py", 'run(["docker", "run", "--rm", "alpine:3.20", "true"])'),
             ("scripts/control.py", 'container = start("postgres", "postgres:16-alpine", {})'),
         ):

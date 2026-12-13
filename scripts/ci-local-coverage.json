@@ -13,7 +13,7 @@
       "local": "tests/load"
     },
     "Set up Go": {
-      "sha256": "0efd6e4c431fe112eb734d1d4e970ded179d4694aea3a90fc616cd15dd72a3a6",
+      "sha256": "8d5a7a621755bd7798b989f6db5a366f804767fd9c615eb7e6466e742a2de440",
       "local": "Go toolchain"
     },
     "Run go vet": {
@@ -99,11 +99,11 @@
       "exception": "Runs on the current working tree, including staged, unstaged and untracked files, or a scratch merge; checkout would discard local work."
     },
     "Set up Go": {
-      "sha256": "0efd6e4c431fe112eb734d1d4e970ded179d4694aea3a90fc616cd15dd72a3a6",
+      "sha256": "8d5a7a621755bd7798b989f6db5a366f804767fd9c615eb7e6466e742a2de440",
       "local": "Go toolchain"
     },
     "Restore the race build cache": {
-      "sha256": "e0e9f4b86de7fd1ce7d07205e78f7b314b412ff3f4b128de79dd7fc6f9be2431",
+      "sha256": "9ff3612f216437fef4ae5976f0f4c7ea0abdc89b85a22a242a98ede03439016e",
       "exception": "GitHub's cache transport only: the race build cache makes CI's runs quicker and changes no result. A local run uses the machine's own Go build cache."
     },
     "Use the race build cache": {
@@ -157,11 +157,11 @@
       "exception": "Runs on the current working tree, including staged, unstaged and untracked files, or a scratch merge; checkout would discard local work."
     },
     "Set up Go": {
-      "sha256": "0efd6e4c431fe112eb734d1d4e970ded179d4694aea3a90fc616cd15dd72a3a6",
+      "sha256": "8d5a7a621755bd7798b989f6db5a366f804767fd9c615eb7e6466e742a2de440",
       "local": "Go toolchain"
     },
     "Restore the race build cache": {
-      "sha256": "e0e9f4b86de7fd1ce7d07205e78f7b314b412ff3f4b128de79dd7fc6f9be2431",
+      "sha256": "9ff3612f216437fef4ae5976f0f4c7ea0abdc89b85a22a242a98ede03439016e",
       "exception": "GitHub's cache transport only: the race build cache makes CI's runs quicker and changes no result. A local run uses the machine's own Go build cache."
     },
     "Use the race build cache": {
@@ -211,11 +211,11 @@
       "exception": "Runs on the current working tree, including staged, unstaged and untracked files, or a scratch merge; checkout would discard local work."
     },
     "Set up Go": {
-      "sha256": "0efd6e4c431fe112eb734d1d4e970ded179d4694aea3a90fc616cd15dd72a3a6",
+      "sha256": "8d5a7a621755bd7798b989f6db5a366f804767fd9c615eb7e6466e742a2de440",
       "local": "Go toolchain"
     },
     "Restore the race build cache": {
-      "sha256": "e0e9f4b86de7fd1ce7d07205e78f7b314b412ff3f4b128de79dd7fc6f9be2431",
+      "sha256": "9ff3612f216437fef4ae5976f0f4c7ea0abdc89b85a22a242a98ede03439016e",
       "exception": "GitHub's cache transport only: the race build cache makes CI's runs quicker and changes no result. A local run uses the machine's own Go build cache."
     },
     "Use the race build cache": {
@@ -265,11 +265,11 @@
       "exception": "Runs on the current working tree, including staged, unstaged and untracked files, or a scratch merge; checkout would discard local work."
     },
     "Set up Go": {
-      "sha256": "0efd6e4c431fe112eb734d1d4e970ded179d4694aea3a90fc616cd15dd72a3a6",
+      "sha256": "8d5a7a621755bd7798b989f6db5a366f804767fd9c615eb7e6466e742a2de440",
       "local": "Go toolchain"
     },
     "Restore the race build cache": {
-      "sha256": "e0e9f4b86de7fd1ce7d07205e78f7b314b412ff3f4b128de79dd7fc6f9be2431",
+      "sha256": "9ff3612f216437fef4ae5976f0f4c7ea0abdc89b85a22a242a98ede03439016e",
       "exception": "GitHub's cache transport only: the race build cache makes CI's runs quicker and changes no result. A local run uses the machine's own Go build cache."
     },
     "Use the race build cache": {
@@ -303,11 +303,11 @@
       "exception": "Runs on the current working tree, including staged, unstaged and untracked files, or a scratch merge; checkout would discard local work."
     },
     "Set up Go": {
-      "sha256": "0efd6e4c431fe112eb734d1d4e970ded179d4694aea3a90fc616cd15dd72a3a6",
+      "sha256": "8d5a7a621755bd7798b989f6db5a366f804767fd9c615eb7e6466e742a2de440",
       "local": "Go toolchain"
     },
     "Restore the race build cache": {
-      "sha256": "e0e9f4b86de7fd1ce7d07205e78f7b314b412ff3f4b128de79dd7fc6f9be2431",
+      "sha256": "9ff3612f216437fef4ae5976f0f4c7ea0abdc89b85a22a242a98ede03439016e",
       "exception": "GitHub's cache transport only: the race build cache makes CI's runs quicker and changes no result. A local run uses the machine's own Go build cache."
     },
     "Use the race build cache": {
@@ -361,7 +361,7 @@
       "exception": "Runs on the current working tree, including staged, unstaged and untracked files, or a scratch merge; checkout would discard local work."
     },
     "actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5": {
-      "sha256": "f3f7740182c588bc5427623a0a917f9151b1e772c8da51adf1b17c8e25e723cc",
+      "sha256": "b296e75cea264de419273f6f61c25ca46ad643b1bf909c579d036483a5b44128",
       "local": "Go toolchain"
     },
     "Install GoReleaser (pinned, checksummed, download retried)": {

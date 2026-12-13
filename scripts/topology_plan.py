@@ -284,7 +284,7 @@ def plan(name, existing_subnets=(), pool=None):
             "RESTMAIL_MODULES_VOLUME": names["modules_volume"],
             # Docker Desktop has no route from the host to the run's subnet, so the object store's
             # first bootstrap runs in a container on it.
-            "RESTMAIL_GARAGE_BOOTSTRAP_IMAGE": "golang:1.26.11@sha256:4165ee6bf3b7811fd7b40373290405c83d0167dcb87ee5f29c427cdcef45ff8f",
+            "RESTMAIL_GARAGE_BOOTSTRAP_IMAGE": "golang:1.27.5@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb",
             "RESTMAIL_DEV_GOCACHE_VOLUME": f"restmail-{name}-devcache",
             "RESTMAIL_SERVICE_MODE": "prod",
             "RESTMAIL_PREBUILT_IMAGES": "true",

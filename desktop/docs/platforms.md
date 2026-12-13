@@ -9,7 +9,7 @@ profile for the restart check.
 
 ## Prerequisites
 
-- **Both VMs** use Go 1.26.11 from [desktop/go.mod](../go.mod), Node.js 24,
+- **Both VMs** use Go 1.27.5 from [desktop/go.mod](../go.mod), Node.js 24,
   pnpm 10.30.3 and the Wails 3 CLI v3.1.0, as pinned by the
   [desktop workflow](../../.github/workflows/desktop.yml). Put Go-installed
   executables on PATH.
