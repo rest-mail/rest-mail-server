@@ -493,6 +493,11 @@ smtpGateway:
     type: LoadBalancer
     annotations: {}
     externalTrafficPolicy: Local
+    # Which load balancer implementation serves this Service, for a cluster with
+    # more than one (e.g. io.cilium/node). Empty leaves it to the cluster's default.
+    # Kubernetes refuses to change it on an existing LoadBalancer Service: see
+    # "Choosing the load balancer" in README.md. Only used with type LoadBalancer.
+    loadBalancerClass: ""
     # loadBalancerIP: ""
   resources:
     requests:
@@ -526,6 +531,8 @@ imapGateway:
     type: LoadBalancer
     annotations: {}
     externalTrafficPolicy: Local
+    # See smtpGateway.service.loadBalancerClass.
+    loadBalancerClass: ""
     # loadBalancerIP: ""
   resources:
     requests:
@@ -559,6 +566,8 @@ pop3Gateway:
     type: LoadBalancer
     annotations: {}
     externalTrafficPolicy: Local
+    # See smtpGateway.service.loadBalancerClass.
+    loadBalancerClass: ""
     # loadBalancerIP: ""
   resources:
     requests:

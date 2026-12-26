@@ -80,6 +80,30 @@ verify coverage before advertising a node. Client submission uses 465, IMAP
 availability during the transition; plan the rollout and verify readiness on
 each advertised node. This option does not configure DNS or the load balancer.
 
+## Choosing the load balancer
+
+On a cluster with more than one load balancer implementation, name the one that
+serves a gateway. Each gateway has its own value, empty by default, which leaves
+the field out and the choice to the cluster:
+
+```yaml
+smtpGateway:
+  service:
+    loadBalancerClass: io.cilium/node
+imapGateway:
+  service:
+    loadBalancerClass: io.cilium/node
+pop3Gateway:
+  service:
+    loadBalancerClass: io.cilium/node
+```
+
+It is rendered only for `service.type: LoadBalancer`. Set it at install time where
+you can: Kubernetes refuses to set, change or remove `loadBalancerClass` on a
+Service that already is a `LoadBalancer`, so on an existing release `helm upgrade`
+fails with `may not change once set`. The Service's type has to change away from
+`LoadBalancer` and back, and its ports are closed from outside in between.
+
 ## Optional outbound DANE resolver
 
 Set `smtp.dane.enabled: true` to add an Unbound sidecar to each enabled SMTP
@@ -644,6 +668,7 @@ The most common knobs at install time:
 | `smtpGateway.service.type` | `LoadBalancer` | `NodePort` for dev |
 | `imapGateway.service.type` | `LoadBalancer` | |
 | `pop3Gateway.service.type` | `LoadBalancer` | |
+| `*Gateway.service.loadBalancerClass` | _(empty)_ | Load balancer implementation; cannot change on an existing LoadBalancer Service, see [Choosing the load balancer](#choosing-the-load-balancer) |
 | `*Gateway.containerPorts` | `10025`, `10465`, `10993`, `10995` | What each gateway listens on in its pod; its Service maps the public port onto it |
 | `networking.dnsPolicy` | `ClusterFirst` | Override for testbed |
 | `db.sslMode` | `require` | libpq sslmode in the DSN; `verify-full` for external DB |

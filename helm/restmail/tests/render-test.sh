@@ -322,6 +322,33 @@ done
 check_no_ca_key "DaemonSets" "$tmp/daemonsets.yaml"
 check_non_root "DaemonSets" "$tmp/daemonsets.yaml"
 
+echo "== the gateways' load balancer class =="
+# Kubernetes refuses to change loadBalancerClass on an existing LoadBalancer
+# Service, so the default must leave the field out: rendering it, even empty,
+# could break the upgrade of every existing release.
+LB_CLASS=example.com/lb
+for gw in smtp imap pop3; do
+  name="restmail-$gw-gateway"
+  gateway_object "$tmp/prod.yaml" Service "$name" '.' > "$tmp/lb-default.json"
+  yq -e '.spec | has("loadBalancerClass") == false' "$tmp/lb-default.json" > /dev/null ||
+    fail "$gw: loadBalancerClass rendered by default"
+  helm template restmail "$CHART_DIR" "${PROD_ARGS[@]}" \
+    --set "${gw}Gateway.service.loadBalancerClass=$LB_CLASS" > "$tmp/lb-class.yaml"
+  # Only this gateway's Service changes, and only by this field.
+  [ "$(grep -c 'loadBalancerClass:' "$tmp/lb-class.yaml")" = 1 ] || fail "$gw: loadBalancerClass is not on exactly one Service"
+  gateway_object "$tmp/lb-class.yaml" Service "$name" '.' > "$tmp/lb-class.json"
+  [ "$(yq -r e '.spec.loadBalancerClass' "$tmp/lb-class.json")" = "$LB_CLASS" ] || fail "$gw: loadBalancerClass not set"
+  yq -o=json -I=0 e 'del(.spec.loadBalancerClass)' "$tmp/lb-class.json" > "$tmp/lb-class-rest.json"
+  diff -u "$tmp/lb-default.json" "$tmp/lb-class-rest.json" || fail "$gw: loadBalancerClass changed something else"
+  # Kubernetes refuses the field on any other type.
+  for type in ClusterIP NodePort; do
+    helm template restmail "$CHART_DIR" "${PROD_ARGS[@]}" --set "${gw}Gateway.service.type=$type" \
+      --set "${gw}Gateway.service.loadBalancerClass=$LB_CLASS" > "$tmp/lb-type.yaml"
+    assert_absent "$gw: no loadBalancerClass on a $type Service" "$tmp/lb-type.yaml" 'loadBalancerClass:'
+  done
+  pass "$gw: loadBalancerClass absent by default, set when asked"
+done
+
 # Each gateway opts in independently; the others must remain Deployments.
 for chosen in smtp imap pop3; do
   helm template restmail "$CHART_DIR" "${PROD_ARGS[@]}" \

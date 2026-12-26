@@ -14,6 +14,9 @@ spec:
   {{- if and (eq .Values.imapGateway.service.type "LoadBalancer") .Values.imapGateway.service.externalTrafficPolicy }}
   externalTrafficPolicy: {{ .Values.imapGateway.service.externalTrafficPolicy }}
   {{- end }}
+  {{- if and (eq .Values.imapGateway.service.type "LoadBalancer") .Values.imapGateway.service.loadBalancerClass }}
+  loadBalancerClass: {{ .Values.imapGateway.service.loadBalancerClass | quote }}
+  {{- end }}
   {{- with .Values.imapGateway.service.loadBalancerIP }}
   loadBalancerIP: {{ . | quote }}
   {{- end }}
