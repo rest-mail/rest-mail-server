@@ -14,6 +14,9 @@ spec:
   {{- if and (eq .Values.pop3Gateway.service.type "LoadBalancer") .Values.pop3Gateway.service.externalTrafficPolicy }}
   externalTrafficPolicy: {{ .Values.pop3Gateway.service.externalTrafficPolicy }}
   {{- end }}
+  {{- if and (eq .Values.pop3Gateway.service.type "LoadBalancer") .Values.pop3Gateway.service.loadBalancerClass }}
+  loadBalancerClass: {{ .Values.pop3Gateway.service.loadBalancerClass | quote }}
+  {{- end }}
   {{- with .Values.pop3Gateway.service.loadBalancerIP }}
   loadBalancerIP: {{ . | quote }}
   {{- end }}

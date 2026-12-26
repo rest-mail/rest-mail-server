@@ -14,6 +14,9 @@ spec:
   {{- if and (eq .Values.smtpGateway.service.type "LoadBalancer") .Values.smtpGateway.service.externalTrafficPolicy }}
   externalTrafficPolicy: {{ .Values.smtpGateway.service.externalTrafficPolicy }}
   {{- end }}
+  {{- if and (eq .Values.smtpGateway.service.type "LoadBalancer") .Values.smtpGateway.service.loadBalancerClass }}
+  loadBalancerClass: {{ .Values.smtpGateway.service.loadBalancerClass | quote }}
+  {{- end }}
   {{- with .Values.smtpGateway.service.loadBalancerIP }}
   loadBalancerIP: {{ . | quote }}
   {{- end }}
